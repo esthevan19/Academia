@@ -32,7 +32,7 @@ namespace GymManagementDAL.Repositories.Classes
                     .Where(condition).ToList();
 
         }
-        public Session GetSessionWithTrainerAndCategory(int sessionId)
+        public Session? GetSessionWithTrainerAndCategory(int sessionId)
         {
 
             return _dbContext.Sessions
