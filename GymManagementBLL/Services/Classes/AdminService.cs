@@ -143,7 +143,7 @@ namespace GymManagementBLL.Services.Classes
         // =========================
         // Get Roles
         // =========================
-        public ManageRolesViewModel GetRoles(string userId)
+        public ManageRolesViewModel? GetRoles(string userId)
         {
             var user = _userManager.FindByIdAsync(userId).Result;
             if (user == null) return null;
