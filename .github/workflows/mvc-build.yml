@@ -30,17 +30,8 @@ jobs:
       - name: Authorization regression tests
         run: dotnet run --project tests/GymFlow.SecurityContracts/GymFlow.SecurityContracts.csproj --no-restore --configuration Release
       - name: Install EF Core CLI
-        run: dotnet tool install --global dotnet-ef --version 9.0.9
+        run: dotnet tool install --global dotnet-ef --version 9.0.11
       - name: Add dotnet tools to PATH
         run: echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
-      - name: Diagnose EF Core model differences
-        shell: bash
-        run: |
-          set +e
-          dotnet ef migrations add __SnapshotDiagnostic --project GymManagementDAL/GymManagementDAL.csproj --startup-project GymManagementPL/GymManagementPL.csproj --configuration Release --output-dir Migrations/Diagnostics
-          status=$?
-          echo "EF_DIAGNOSTIC_EXIT=$status"
-          if [ -f GymManagementDAL/Migrations/Diagnostics/*__SnapshotDiagnostic.cs ]; then
-            cat GymManagementDAL/Migrations/Diagnostics/*__SnapshotDiagnostic.cs
-          fi
-          exit 0
+      - name: Verify EF Core model matches migrations snapshot
+        run: dotnet ef migrations has-pending-model-changes --project GymManagementDAL/GymManagementDAL.csproj --startup-project GymManagementPL/GymManagementPL.csproj --configuration Release
