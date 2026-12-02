@@ -18,7 +18,7 @@ namespace GymManagementBLL.Services.Interfaces
         IdentityResult EditAdmin(EditAdminViewModel model);
         IdentityResult DeleteAdmin(string id);
         IdentityResult ResetPassword(ResetPasswordViewModel model);
-        ManageRolesViewModel GetRoles(string userId);
+        ManageRolesViewModel? GetRoles(string userId);
         IdentityResult AddRole(string userId, string role);
         IdentityResult RemoveRole(string userId, string role);
     }
