@@ -148,7 +148,7 @@ namespace GymManagementBLL.Services.Classes
             var user = _userManager.FindByIdAsync(userId).Result;
             if (user == null) return null;
 
-            var roles = _roleManager.Roles.Select(r => r.Name).ToList();
+            var roles = _roleManager.Roles.Select(r => r.Name).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name!).ToList();
             var userRoles = _userManager.GetRolesAsync(user).Result;
 
             var model = _mapper.Map<ManageRolesViewModel>(user);
