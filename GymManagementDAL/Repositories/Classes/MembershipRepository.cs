@@ -22,11 +22,13 @@ namespace GymManagementDAL.Repositories.Classes
         public IEnumerable<Membership> GetAllMembershipsWithMemberAndPLan(Func<Membership, bool>? condition = null)
         {
 
-            return _dbContext.Memberships
-                             .Include(x => x.Plan)
-                             .Include(x => x.Member)
-                             .Where(condition)
-                             .ToList();
+            var query = _dbContext.Memberships
+                                 .Include(x => x.Plan)
+                                 .Include(x => x.Member);
+
+            return condition is null
+                ? query.ToList()
+                : query.AsEnumerable().Where(condition).ToList();
         }
     }
 }
