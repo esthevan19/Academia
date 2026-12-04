@@ -41,7 +41,7 @@ namespace GymManagementBLL.Services.Classes
 
                 if (createdSession is null) return false;
                 if (!IsTrainerExist(createdSession.TrainerId)) return false;
-                if (!IsCategoryExist(createdSession.CategoryId)) return false;
+                if (!IsOfficialCategory(createdSession.CategoryId)) return false;
                 if (!IsValidDateRange(createdSession.StartDate, createdSession.EndDate)) return false;
 
                 var mappedSession = _mapper.Map<Session>(createdSession);
@@ -177,8 +177,13 @@ namespace GymManagementBLL.Services.Classes
 
         public IEnumerable<CategorySelectViewModel> GetCategoriesForDropDown()
         {
-            var Categories = _unitOfWork.GetRepository<Category>().GetAll();
-            return _mapper.Map<IEnumerable<CategorySelectViewModel>>(Categories);
+            // Novas aulas usam somente as modalidades oficiais em português.
+            // Categorias antigas permanecem no banco para preservar aulas históricas.
+            var categories = _unitOfWork.GetRepository<Category>()
+                .GetAll(category => OfficialSessionCategories.Contains(category.CategoryName.Trim()));
+
+            return _mapper.Map<IEnumerable<CategorySelectViewModel>>(
+                categories.OrderBy(category => Array.IndexOf(OfficialSessionCategories, category.CategoryName.Trim())));
         }
 
         #endregion
@@ -190,9 +195,24 @@ namespace GymManagementBLL.Services.Classes
             return _unitOfWork.GetRepository<Trainer>().GetAll(x => x.Id == TrainerId).Any();
         }
 
-        private bool IsCategoryExist(int CategoryId)
+        private static readonly string[] OfficialSessionCategories =
         {
-            return _unitOfWork.GetRepository<Category>().GetAll(x => x.Id == CategoryId).Any();
+            "Musculação",
+            "Treinamento funcional",
+            "Condicionamento físico",
+            "Avaliação física",
+            "Treinamento personalizado",
+            "Alongamento e mobilidade",
+            "Preparação física geral"
+        };
+
+        private bool IsOfficialCategory(int categoryId)
+        {
+            return categoryId > 0 &&
+                _unitOfWork.GetRepository<Category>()
+                    .GetAll(category => category.Id == categoryId &&
+                        OfficialSessionCategories.Contains(category.CategoryName.Trim()))
+                    .Any();
         }
 
         private bool IsValidDateRange(DateTime startDate, DateTime EndDate)

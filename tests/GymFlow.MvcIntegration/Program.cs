@@ -168,7 +168,7 @@ try
             Specialties = Specialties.Musculacao,
             Address = new Address { BuildingNumber = 20, City = "Parobe", Street = "Rua Teste" }
         };
-        var category = new Category { CategoryName = "Funcional Teste" };
+        var category = new Category { CategoryName = "Treinamento funcional" };
         var plan = new Plan { Name = "Mensal Integração QR", Description = "Plano de testes", DurationDays = 30, Price = 100m, IsActive = true };
         attendanceDb.Trainers.Add(instructor);
         attendanceDb.Categories.Add(category);
