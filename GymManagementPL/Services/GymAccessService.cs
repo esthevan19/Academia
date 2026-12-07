@@ -72,6 +72,7 @@ public sealed class GymAccessService
         var now = DateTime.UtcNow;
         var nowLocal = BrazilClock.Now;
         var credential = await _db.GymAccessTokens
+            .AsNoTracking()
             .Include(x => x.Member)
             .SingleOrDefaultAsync(x => x.TokenHash == hash, ct);
 
