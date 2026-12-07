@@ -21,6 +21,7 @@ check() {
 
 check '/Account/Login' 200
 check '/Home/Privacy' 200
+check '/Register/Index' 200
 check '/api/health' 200
 check '/api/members' 401
 check '/api/memberships' 401
