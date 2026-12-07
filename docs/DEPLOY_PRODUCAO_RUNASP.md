@@ -11,6 +11,9 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
 
 ## Antes de tocar na produção
 
+1. Revise a página `GymManagementPL/Views/Home/Privacy.cshtml`: substitua todos os campos `[PREENCHER]` pelos dados verdadeiros do controlador (razão social/nome, CNPJ/CPF, endereço e canal de privacidade). Confirme as finalidades, bases legais para dados comuns e sensíveis, prazos de retenção, operadores e eventual transferência internacional com o responsável pela academia. Não publique a política com campos em aberto.
+2. Confirme que o canal de privacidade informado realmente é monitorado e que existe um processo para atender solicitações dos titulares.
+
 1. Confirme que o artefato foi gerado a partir do commit que será publicado.
 2. Ative uma janela de manutenção e impeça novos cadastros/renovações durante a atualização.
 3. Faça backup completo do banco `db80215` e confirme que o backup pode ser restaurado.
