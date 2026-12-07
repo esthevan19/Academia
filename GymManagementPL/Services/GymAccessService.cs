@@ -1,0 +1,124 @@
+using System.Security.Cryptography;
+using System.Text;
+using GymManagementDAL.Data.Contexts;
+using GymManagementDAL.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace GymManagementPL.Services;
+
+/// <summary>Emite QR temporário e valida entrada única pela recepção.</summary>
+public sealed class GymAccessService
+{
+    private static readonly TimeSpan TokenLifetime = TimeSpan.FromSeconds(90);
+    private readonly GymDbContext _db;
+
+    public GymAccessService(GymDbContext db) => _db = db;
+
+    public sealed record IssueResult(bool Success, string Message, string? Token = null, int ExpiresInSeconds = 0);
+    public sealed record ValidateResult(bool Success, string Message, string? MemberName = null);
+
+    private static string Hash(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    public async Task<IssueResult> IssueAsync(int memberId, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var active = await _db.Memberships.AsNoTracking().AnyAsync(
+            x => x.MemberId == memberId && x.CreatedAt <= now && x.EndDate >= now, ct);
+        if (!active) return new(false, "Sua matrícula não está vigente. Procure a recepção.");
+
+        // Token aleatório opaco: não contém nome, e-mail ou ID do aluno.
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        _db.GymAccessTokens.Add(new GymAccessToken
+        {
+            MemberId = memberId,
+            TokenHash = Hash(token),
+            CreatedAt = now,
+            ExpiresAtUtc = now.Add(TokenLifetime)
+        });
+        await _db.SaveChangesAsync(ct);
+        return new(true, "Apresente este QR Code à recepção.", token, (int)TokenLifetime.TotalSeconds);
+    }
+
+    public async Task<ValidateResult> ValidateAsync(string? token, string staffUserId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 100 ||
+            token.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_')))
+            return await RecordDeniedAsync(null, null, "QR Code inválido.", ct);
+
+        var hash = Hash(token);
+        var now = DateTime.UtcNow;
+        var credential = await _db.GymAccessTokens
+            .Include(x => x.Member)
+            .SingleOrDefaultAsync(x => x.TokenHash == hash, ct);
+
+        if (credential is null)
+            return await RecordDeniedAsync(null, hash, "QR Code não reconhecido.", ct);
+
+        if (credential.UsedAtUtc is not null)
+            return await RecordDeniedAsync(credential.MemberId, hash, "Este QR Code já foi utilizado.", ct);
+
+        if (credential.ExpiresAtUtc < now)
+        {
+            await ConsumeAsync(credential.Id, staffUserId, now, false, "QR Code expirado.", ct);
+            return await RecordDeniedAsync(credential.MemberId, hash, "QR Code expirado. Peça ao aluno para gerar outro.", ct);
+        }
+
+        var membershipActive = await _db.Memberships.AsNoTracking().AnyAsync(
+            x => x.MemberId == credential.MemberId && x.CreatedAt <= now && x.EndDate >= now, ct);
+        if (!membershipActive)
+        {
+            await ConsumeAsync(credential.Id, staffUserId, now, false, "Matrícula não vigente.", ct);
+            return await RecordDeniedAsync(credential.MemberId, hash, "Matrícula não vigente. Entrada não autorizada.", ct);
+        }
+
+        // Atualização condicional atômica: duas recepções não conseguem consumir o mesmo QR.
+        var consumed = await _db.GymAccessTokens
+            .Where(x => x.Id == credential.Id && x.UsedAtUtc == null && x.ExpiresAtUtc >= now)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.UsedAtUtc, now)
+                .SetProperty(x => x.UsedByUserId, staffUserId)
+                .SetProperty(x => x.AccessGranted, true)
+                .SetProperty(x => x.ResultMessage, "Entrada autorizada."), ct);
+
+        if (consumed != 1)
+            return await RecordDeniedAsync(credential.MemberId, hash, "QR Code expirado ou já utilizado.", ct);
+
+        await _db.GymAccessLogs.AddAsync(new GymAccessLog
+        {
+            MemberId = credential.MemberId,
+            StaffUserId = staffUserId,
+            AccessGranted = true,
+            ResultMessage = "Entrada autorizada.",
+            TokenHash = hash,
+            CreatedAt = now
+        }, ct);
+        await _db.SaveChangesAsync(ct);
+        return new(true, "Entrada autorizada.", credential.Member.Name);
+    }
+
+    private async Task ConsumeAsync(int id, string staffUserId, DateTime now, bool granted, string message, CancellationToken ct)
+    {
+        await _db.GymAccessTokens.Where(x => x.Id == id && x.UsedAtUtc == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.UsedAtUtc, now)
+                .SetProperty(x => x.UsedByUserId, staffUserId)
+                .SetProperty(x => x.AccessGranted, granted)
+                .SetProperty(x => x.ResultMessage, message), ct);
+    }
+
+    private async Task<ValidateResult> RecordDeniedAsync(int? memberId, string? hash, string message, CancellationToken ct)
+    {
+        _db.GymAccessLogs.Add(new GymAccessLog
+        {
+            MemberId = memberId,
+            AccessGranted = false,
+            ResultMessage = message,
+            TokenHash = hash,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync(ct);
+        return new(false, message);
+    }
+}
