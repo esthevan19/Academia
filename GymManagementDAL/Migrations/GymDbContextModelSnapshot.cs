@@ -277,7 +277,7 @@ namespace GymManagementDAL.Migrations
                     b.HasOne("GymManagementDAL.Entities.Member", "Member")
                         .WithMany()
                         .HasForeignKey("MemberId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                     b.Navigation("Member");
                 });
