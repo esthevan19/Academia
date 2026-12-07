@@ -8,6 +8,7 @@ on:
     paths:
       - 'GymManagementDAL/Migrations/20261119190000_AllowMembershipRenewals.cs'
       - 'GymManagementDAL/Migrations/20261207180000_IncreaseCategoryNameLength.cs'
+      - 'GymManagementDAL/Migrations/20261207193000_AddGymPhysicalAccess.cs'
       - '.github/workflows/mvc-publish-package.yml'
       - 'GymManagementPL/Controllers/HomeController.cs'
       - 'GymManagementPL/Views/Home/Privacy.cshtml'
@@ -58,6 +59,7 @@ jobs:
           test -s deployment/GymFlow-Migrations-Idempotent.sql
           grep -q '20261119190000_AllowMembershipRenewals' deployment/GymFlow-Migrations-Idempotent.sql
           grep -q '20261207180000_IncreaseCategoryNameLength' deployment/GymFlow-Migrations-Idempotent.sql
+          grep -q '20261207193000_AddGymPhysicalAccess' deployment/GymFlow-Migrations-Idempotent.sql
       - name: Copy category seed script and release guide
         run: |
           cp database/scripts/2026-12-04-categorias-aulas-ptbr.sql deployment/
