@@ -42,10 +42,10 @@ jobs:
       - name: Generate idempotent SQL for all pending migrations
         run: |
           mkdir -p deployment
-          dotnet ef migrations script --idempotent \\
-            --project GymManagementDAL/GymManagementDAL.csproj \\
-            --startup-project GymManagementPL/GymManagementPL.csproj \\
-            --configuration Release \\
+          dotnet ef migrations script --idempotent \
+            --project GymManagementDAL/GymManagementDAL.csproj \
+            --startup-project GymManagementPL/GymManagementPL.csproj \
+            --configuration Release \
             --output deployment/GymFlow-Migrations-Idempotent.sql
           test -s deployment/GymFlow-Migrations-Idempotent.sql
       - name: Copy category seed script and release guide
