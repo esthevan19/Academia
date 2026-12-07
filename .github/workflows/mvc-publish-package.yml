@@ -11,6 +11,8 @@ on:
       - '.github/workflows/mvc-publish-package.yml'
       - 'GymManagementPL/Controllers/HomeController.cs'
       - 'GymManagementPL/Views/Home/Privacy.cshtml'
+      - 'GymManagementPL/Views/Account/Login.cshtml'
+      - 'GymManagementPL/Views/Register/Index.cshtml'
       - 'GymManagementPL/Views/Shared/_Layout.cshtml'
       - 'docs/DEPLOY_PRODUCAO_RUNASP.md'
       - 'docs/RENOVACAO_MATRICULAS.md'
