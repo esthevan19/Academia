@@ -13,12 +13,11 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
 
 1. Revise a página `GymManagementPL/Views/Home/Privacy.cshtml`: substitua todos os campos `[PREENCHER]` pelos dados verdadeiros do controlador (razão social/nome, CNPJ/CPF, endereço e canal de privacidade). Confirme as finalidades, bases legais para dados comuns e sensíveis, prazos de retenção, operadores e eventual transferência internacional com o responsável pela academia. Não publique a política com campos em aberto.
 2. Confirme que o canal de privacidade informado realmente é monitorado e que existe um processo para atender solicitações dos titulares.
-
-1. Confirme que o artefato foi gerado a partir do commit que será publicado.
-2. Ative uma janela de manutenção e impeça novos cadastros/renovações durante a atualização.
-3. Faça backup completo do banco `db80215` e confirme que o backup pode ser restaurado.
-4. Exporte/registre a contagem de linhas de `Memberships`, `Categories` e `__EFMigrationsHistory`.
-5. Consulte `__EFMigrationsHistory` e compare cada migration aplicada com a sequência esperada no repositório:
+3. Confirme que o artefato foi gerado a partir do commit que será publicado.
+4. Ative uma janela de manutenção e impeça novos cadastros/renovações durante a atualização.
+5. Faça backup completo do banco `db80215` e confirme que o backup pode ser restaurado.
+6. Exporte/registre a contagem de linhas de `Memberships`, `Categories` e `__EFMigrationsHistory`.
+7. Consulte `__EFMigrationsHistory` e compare cada migration aplicada com a sequência esperada no repositório:
    - `20251014085127_InitialCreate`
    - `20251111071634_ModifyPhotoColumnInMemberTable`
    - `20251112084805_AddIdentityTables`
@@ -72,4 +71,4 @@ Se qualquer etapa falhar, mantenha a manutenção ativa, consulte os logs e rest
 
 ## Limites conhecidos da versão
 
-O QR de presença em aulas coletivas é um recurso separado do controle de entrada física na academia. O endpoint `POST /api/checkin` ainda não libera acesso e permanece desativado com HTTP 501; não use esse endpoint como controle de catraca. O controle de entrada por QR Code agora está implementado no branch de homologação: o aluno solicita um QR de uso único com validade de 90 segundos no app, e a recepção valida pela tela `/AccessCheckIn`. Antes de ativá-lo, aplique a migration `20261207193000_AddGymPhysicalAccess` em homologação e depois produção, teste câmera no navegador escolhido e publique a versão mobile correspondente. Não existe integração com catraca física nesta etapa.
+O QR de presença em aulas coletivas é um recurso separado do controle de entrada física na academia. O endpoint `POST /api/checkin` ainda não libera acesso e permanece desativado com HTTP 501; não use esse endpoint como controle de catraca. O controle de entrada por QR Code está integrado à branch `main` dos repositórios MVC/API e Mobile: o aluno solicita um QR de uso único com validade de 90 segundos no app, e a recepção valida pela tela `/AccessCheckIn`. Antes de ativá-lo, aplique a migration `20261207193000_AddGymPhysicalAccess` em homologação e depois produção, teste câmera no navegador escolhido e publique a versão mobile correspondente. Não existe integração com catraca física nesta etapa.
