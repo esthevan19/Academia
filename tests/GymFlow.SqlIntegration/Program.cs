@@ -13,7 +13,6 @@ if (string.IsNullOrWhiteSpace(connection) || !connection.Contains("Database=GymF
 
 const string priorMigration = "20261117180000_AddStudentWorkouts";
 const string renewalMigration = "20261119190000_AllowMembershipRenewals";
-const string categoryMigration = "20261207180000_IncreaseCategoryNameLength";
 const string physicalAccessMigration = "20261207193000_AddGymPhysicalAccess";
 var options = new DbContextOptionsBuilder<GymDbContext>()
     .UseSqlServer(connection, sql => sql.EnableRetryOnFailure(3))
