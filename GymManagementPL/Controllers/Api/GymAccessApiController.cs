@@ -33,6 +33,6 @@ public sealed class GymAccessApiController : ControllerBase
         if (!result.Success) return Conflict(new { success = false, message = result.Message });
         var png = PngByteQRCodeHelper.GetQRCode("GYMFLOW-ACCESS:" + result.Token, QRCodeGenerator.ECCLevel.Q, 8);
         return Ok(new { success = true, qrImage = "data:image/png;base64," + Convert.ToBase64String(png),
-            token = result.Token, expiresInSeconds = result.ExpiresInSeconds, message = result.Message });
+            expiresInSeconds = result.ExpiresInSeconds, message = result.Message });
     }
 }
