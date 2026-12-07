@@ -65,7 +65,7 @@ jobs:
       - name: Upload deployable files
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.event_name == 'pull_request' && 'GymFlow-MVC-Renovacao-Homologacao' || 'GymFlow-MVC-MonsterASP' }}
+          name: ${{ github.event_name == 'pull_request' && 'GymFlow-MVC-Homologacao' || 'GymFlow-MVC-MonsterASP' }}
           path: |
             GymFlow-MVC-MonsterASP.zip
             deployment/GymFlow-Migrations-Idempotent.sql
