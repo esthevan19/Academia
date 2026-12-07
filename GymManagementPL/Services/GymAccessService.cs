@@ -17,7 +17,7 @@ public sealed class GymAccessService
 
     public sealed record IssueResult(bool Success, string Message, string? Token = null, int ExpiresInSeconds = 0);
     public sealed record ValidateResult(bool Success, string Message, string? MemberName = null);
-    public sealed record AccessLogItem(int Id, string? MemberName, string? StaffUserId, bool AccessGranted, string ResultMessage, DateTime CreatedAt);
+    public sealed record AccessLogItem(int Id, string? MemberName, string? StaffName, bool AccessGranted, string ResultMessage, DateTime CreatedAt);
 
     public async Task<IReadOnlyList<AccessLogItem>> RecentLogsAsync(CancellationToken ct = default) =>
         await _db.GymAccessLogs.AsNoTracking()
@@ -25,7 +25,8 @@ public sealed class GymAccessService
             .OrderByDescending(x => x.CreatedAt)
             .Take(50)
             .Select(x => new AccessLogItem(x.Id, x.Member == null ? null : x.Member.Name,
-                x.StaffUserId, x.AccessGranted, x.ResultMessage, x.CreatedAt))
+                _db.Users.Where(user => user.Id == x.StaffUserId).Select(user => user.Email).FirstOrDefault(),
+                x.AccessGranted, x.ResultMessage, x.CreatedAt))
             .ToListAsync(ct);
 
     private static string Hash(string token) =>
