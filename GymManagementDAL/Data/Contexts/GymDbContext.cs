@@ -39,6 +39,23 @@ namespace GymManagementDAL.Data.Contexts
                 entity.Property(x => x.LoadKg).HasColumnType("decimal(8,2)");
                 entity.HasOne(x => x.Workout).WithMany(x => x.Exercises).HasForeignKey(x => x.WorkoutId).OnDelete(DeleteBehavior.Cascade);
             });
+            modelBuilder.Entity<GymAccessToken>(entity =>
+            {
+                entity.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+                entity.Property(x => x.UsedByUserId).HasMaxLength(450);
+                entity.Property(x => x.ResultMessage).HasMaxLength(300);
+                entity.HasIndex(x => x.TokenHash).IsUnique();
+                entity.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity<GymAccessLog>(entity =>
+            {
+                entity.Property(x => x.StaffUserId).HasMaxLength(450);
+                entity.Property(x => x.ResultMessage).HasMaxLength(300).IsRequired();
+                entity.Property(x => x.TokenHash).HasMaxLength(64);
+                entity.HasIndex(x => x.CreatedAt);
+                entity.HasIndex(x => x.MemberId);
+                entity.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.SetNull);
+            });
             modelBuilder.Entity<ApplicationUser>(Eb =>
             {
 
@@ -65,6 +82,8 @@ namespace GymManagementDAL.Data.Contexts
         public DbSet<Session> Sessions { get; set; } = null!;
         public DbSet<Membership> Memberships { get; set; } = null!;
         public DbSet<Booking> Bookings { get; set; } = null!;
+        public DbSet<GymAccessToken> GymAccessTokens { get; set; } = null!;
+        public DbSet<GymAccessLog> GymAccessLogs { get; set; } = null!;
 
         #endregion
 
