@@ -120,14 +120,6 @@ try
             CreatedAt = DateTime.Now,
             ExpiresAtUtc = DateTime.UtcNow.AddMinutes(1)
         });
-        db.GymAccessLogs.Add(new GymAccessLog
-        {
-            MemberId = memberId,
-            AccessGranted = true,
-            ResultMessage = "Entrada autorizada.",
-            TokenHash = new string('A', 64),
-            CreatedAt = DateTime.Now
-        });
         db.Workouts.Add(new Workout
         {
             MemberId = memberId,
@@ -167,11 +159,11 @@ try
         var plan = verify.Plans.AsNoTracking().SingleOrDefault(x => x.Id == planId);
         var longCategory = verify.Categories.AsNoTracking()
             .SingleOrDefault(x => x.CategoryName == "Treinamento funcional");
-        var accessToken = verify.GymAccessTokens.AsNoTracking().SingleOrDefault(x => x.MemberId == memberId);
+        var accessToken = verify.GymAccessTokens.AsNoTracking().Where(x => x.MemberId == memberId).OrderByDescending(x => x.Id).FirstOrDefault();
         var accessLog = verify.GymAccessLogs.AsNoTracking().SingleOrDefault(x => x.MemberId == memberId);
 
         if (member is null || member.HealthRecord?.BloodType != "O+" ||
-            longCategory is null || longCategory.CategoryName.Length <= 20 || accessToken is null || accessLog is null ||
+            longCategory is null || longCategory.CategoryName.Length <= 20 || accessToken is null || accessToken.UsedAtUtc is null || accessToken.AccessGranted != true || accessLog is null ||
             enrollments.Count != 2 || enrollments[0].Id == enrollments[1].Id || plan is null || !plan.IsActive ||
             workout is null || workout.Exercises.Count != 1)
             throw new Exception("Falha de gravação ou leitura de aluno, saúde, plano, matrícula ou treino.");
