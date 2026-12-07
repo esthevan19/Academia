@@ -25,6 +25,12 @@ public class IncreaseCategoryNameLength : Migration
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        // Não reduzir a coluna se já houver categorias com nomes maiores que 20 caracteres.
+        // Assim, um rollback nunca falha por truncamento nem perde dados silenciosamente.
+        migrationBuilder.Sql(
+            "IF EXISTS (SELECT 1 FROM dbo.Categories WHERE LEN(CategoryName) > 20) " +
+            "THROW 51000, 'Rollback bloqueado: existem categorias com mais de 20 caracteres.', 1;");
+
         migrationBuilder.AlterColumn<string>(
             name: "CategoryName",
             table: "Categories",
