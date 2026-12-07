@@ -1,5 +1,6 @@
 using GymManagementDAL.Data.Contexts;
 using GymManagementDAL.Entities;
+using GymManagementPL.Services;
 using GymManagementDAL.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -140,6 +141,22 @@ try
             }
         });
         db.SaveChanges();
+
+        // Exercita o fluxo real de entrada: QR anterior invalidado, QR atual aceito uma vez e replay negado.
+        var accessService = new GymAccessService(db);
+        var firstQr = accessService.IssueAsync(memberId).GetAwaiter().GetResult();
+        var currentQr = accessService.IssueAsync(memberId).GetAwaiter().GetResult();
+        if (!firstQr.Success || !currentQr.Success || string.IsNullOrWhiteSpace(firstQr.Token) ||
+            string.IsNullOrWhiteSpace(currentQr.Token))
+            throw new Exception("Não foi possível emitir QR temporário para aluno com matrícula vigente.");
+
+        var superseded = accessService.ValidateAsync(firstQr.Token, "integration-staff").GetAwaiter().GetResult();
+        var granted = accessService.ValidateAsync(currentQr.Token, "integration-staff").GetAwaiter().GetResult();
+        var replay = accessService.ValidateAsync(currentQr.Token, "integration-staff").GetAwaiter().GetResult();
+        var noMembership = accessService.IssueAsync(int.MaxValue).GetAwaiter().GetResult();
+        if (superseded.Success || !granted.Success || replay.Success || noMembership.Success ||
+            db.GymAccessLogs.Count(x => x.MemberId == memberId) != 3)
+            throw new Exception("Falha na validação de matrícula, uso único ou auditoria do QR de entrada.");
     }
 
     using (var verify = new GymDbContext(options))
