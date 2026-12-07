@@ -32,6 +32,14 @@ public sealed class GymAccessService
         // Token aleatório opaco: não contém nome, e-mail ou ID do aluno.
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        // Uma nova emissão invalida QR anteriores ainda não utilizados do mesmo aluno.
+        await _db.GymAccessTokens
+            .Where(x => x.MemberId == memberId && x.UsedAtUtc == null && x.ExpiresAtUtc >= nowUtc)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.UsedAtUtc, nowUtc)
+                .SetProperty(x => x.AccessGranted, false)
+                .SetProperty(x => x.ResultMessage, "QR substituído por uma nova emissão."), ct);
+
         _db.GymAccessTokens.Add(new GymAccessToken
         {
             MemberId = memberId,
