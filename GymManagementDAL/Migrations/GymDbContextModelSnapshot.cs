@@ -134,7 +134,7 @@ namespace GymManagementDAL.Migrations
 
                     b.Property<string>("CategoryName")
                         .IsRequired()
-                        .HasMaxLength(20)
+                        .HasMaxLength(80)
                         .HasColumnType("varchar");
 
                     b.Property<DateTime>("CreatedAt")

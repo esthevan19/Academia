@@ -1,74 +1,61 @@
 using GymManagementDAL.Data.Contexts;
 using GymManagementDAL.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 
 namespace GymManagementDAL.Data.DataSeed
 {
     public class GymDataSeeding
     {
-
         public static bool SeedData(GymDbContext dbContext)
         {
-
             try
             {
-                var hasPlans = dbContext.Plans.Any();
-                var hasCategories = dbContext.Categories.Any();
-
-                if (hasPlans && hasCategories) return false;
-
-                if (!hasPlans)
+                var changed = false;
+                if (!dbContext.Plans.Any())
                 {
                     var plans = LoadDataFromJsonFile<Plan>("plans.json");
-                    if (plans.Any())
-                        dbContext.AddRange(plans);
+                    if (plans.Any()) { dbContext.AddRange(plans); changed = true; }
                 }
 
-                if (!hasCategories)
+                // Acrescenta modalidades ausentes e preserva categorias históricas.
+                var categories = LoadDataFromJsonFile<Category>("categories.json");
+                var existingNames = dbContext.Categories
+                    .Select(category => category.CategoryName.Trim().ToUpper())
+                    .ToHashSet();
+                var missingCategories = categories
+                    .Where(category => !string.IsNullOrWhiteSpace(category.CategoryName))
+                    .Where(category => !existingNames.Contains(category.CategoryName.Trim().ToUpper()))
+                    .ToList();
+
+                if (missingCategories.Any())
                 {
-                    var categories = LoadDataFromJsonFile<Category>("categories.json");
-                    if (categories.Any())
-                        dbContext.AddRange(categories);
+                    dbContext.Categories.AddRange(missingCategories);
+                    changed = true;
                 }
 
-                return dbContext.SaveChanges() > 0;
+                return changed && dbContext.SaveChanges() > 0;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"Failed Seed {ex}");
                 return false;
             }
-
         }
 
         private static List<T> LoadDataFromJsonFile<T>(string fileName)
         {
             var filePath = Path.Combine(AppContext.BaseDirectory, "wwwroot", "Files", fileName);
             if (!File.Exists(filePath))
-            {
                 filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Files", fileName);
-            }
-
             if (!File.Exists(filePath))
             {
                 Console.WriteLine($"Seed file not found: {fileName}");
                 return new List<T>();
             }
 
-            string data = File.ReadAllText(filePath);
-
-            var options = new JsonSerializerOptions()
-            {
-                PropertyNameCaseInsensitive = true,
-            };
-
+            var data = File.ReadAllText(filePath);
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             return JsonSerializer.Deserialize<List<T>>(data, options) ?? new List<T>();
         }
-
     }
 }
