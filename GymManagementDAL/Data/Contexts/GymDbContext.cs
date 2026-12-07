@@ -45,7 +45,7 @@ namespace GymManagementDAL.Data.Contexts
                 entity.Property(x => x.UsedByUserId).HasMaxLength(450);
                 entity.Property(x => x.ResultMessage).HasMaxLength(300);
                 entity.HasIndex(x => x.TokenHash).IsUnique();
-                entity.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
             });
             modelBuilder.Entity<GymAccessLog>(entity =>
             {
