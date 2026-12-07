@@ -22,6 +22,42 @@ namespace GymManagementDAL.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("GymManagementDAL.Entities.GymAccessToken", b =>
+                {
+                    b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("int");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    b.Property<int>("MemberId").HasColumnType("int");
+                    b.Property<string>("TokenHash").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<DateTime>("ExpiresAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("UsedAtUtc").HasColumnType("datetime2");
+                    b.Property<string>("UsedByUserId").HasMaxLength(450).HasColumnType("nvarchar(450)");
+                    b.Property<bool?>("AccessGranted").HasColumnType("bit");
+                    b.Property<string>("ResultMessage").HasMaxLength(300).HasColumnType("nvarchar(300)");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("datetime2");
+                    b.Property<DateTime?>("UpdatedAt").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("MemberId");
+                    b.HasIndex("TokenHash").IsUnique();
+                    b.ToTable("GymAccessTokens");
+                });
+
+            modelBuilder.Entity("GymManagementDAL.Entities.GymAccessLog", b =>
+                {
+                    b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("int");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    b.Property<int?>("MemberId").HasColumnType("int");
+                    b.Property<string>("StaffUserId").HasMaxLength(450).HasColumnType("nvarchar(450)");
+                    b.Property<bool>("AccessGranted").HasColumnType("bit");
+                    b.Property<string>("ResultMessage").IsRequired().HasMaxLength(300).HasColumnType("nvarchar(300)");
+                    b.Property<string>("TokenHash").HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("datetime2");
+                    b.Property<DateTime?>("UpdatedAt").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("CreatedAt");
+                    b.HasIndex("MemberId");
+                    b.ToTable("GymAccessLogs");
+                });
+
             modelBuilder.Entity("GymManagementDAL.Entities.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -234,6 +270,25 @@ namespace GymManagementDAL.Migrations
 
                             t.HasCheckConstraint("CK_GymUserValidPhone", "Phone LIKE '[1-9][1-9]%' AND Phone NOT LIKE '%[^0-9]%' AND LEN(Phone) = 11");
                         });
+                });
+
+            modelBuilder.Entity("GymManagementDAL.Entities.GymAccessToken", b =>
+                {
+                    b.HasOne("GymManagementDAL.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                    b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("GymManagementDAL.Entities.GymAccessLog", b =>
+                {
+                    b.HasOne("GymManagementDAL.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                    b.Navigation("Member");
                 });
 
             modelBuilder.Entity("GymManagementDAL.Entities.Membership", b =>
