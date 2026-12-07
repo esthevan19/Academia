@@ -1,11 +1,6 @@
 ﻿using GymManagementDAL.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GymManagementDAL.Data.Configurations
 {
@@ -13,11 +8,10 @@ namespace GymManagementDAL.Data.Configurations
     {
         public void Configure(EntityTypeBuilder<Category> builder)
         {
-            
+            // Modalidades oficiais em português podem ultrapassar 20 caracteres.
             builder.Property(x => x.CategoryName)
                    .HasColumnType("varchar")
-                   .HasMaxLength(20);
-
+                   .HasMaxLength(80);
         }
     }
 }
