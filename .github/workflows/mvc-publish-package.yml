@@ -9,6 +9,11 @@ on:
       - 'GymManagementDAL/Migrations/20261119190000_AllowMembershipRenewals.cs'
       - 'GymManagementDAL/Migrations/20261207180000_IncreaseCategoryNameLength.cs'
       - '.github/workflows/mvc-publish-package.yml'
+      - 'GymManagementPL/Controllers/HomeController.cs'
+      - 'GymManagementPL/Views/Home/Privacy.cshtml'
+      - 'docs/DEPLOY_PRODUCAO_RUNASP.md'
+      - 'docs/RENOVACAO_MATRICULAS.md'
+      - 'scripts/smoke-production.sh'
   push:
     branches:
       - main
