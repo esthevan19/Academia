@@ -103,6 +103,13 @@
                         </li>
                         }
 
+                        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("Gerente") || User.IsInRole("Recepcionista"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 fw-semibold fs-5 @(CurrentController == "AccessCheckIn" ? "active" : "")"
+                                   asp-controller="AccessCheckIn" asp-action="Index">Entrada QR</a>
+                            </li>
+                        }
                         @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin") ||
                             User.IsInRole("Gerente") || User.IsInRole("Recepcionista") || User.IsInRole("Instrutor"))
                         {
