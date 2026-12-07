@@ -26,6 +26,7 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
    - `20261117180000_AddStudentWorkouts`
    - `20261119190000_AllowMembershipRenewals`
    - `20261207180000_IncreaseCategoryNameLength`
+   - `20261207193000_AddGymPhysicalAccess`
 
    Se houver migration desconhecida, ausente ou aplicada manualmente sem registro, PARE e investigue antes de executar o script.
 
@@ -65,9 +66,10 @@ Mantenha também:
 - Criar/consultar uma matrícula e verificar o histórico de renovação.
 - Criar uma aula e validar reserva/cancelamento.
 - Conferir as permissões de cada perfil sem usar contas reais de alunos para testes destrutivos.
+- Validar o QR de entrada com matrícula vigente, QR expirado, QR já utilizado e matrícula vencida; confirmar que cada tentativa fica no histórico.
 
 Se qualquer etapa falhar, mantenha a manutenção ativa, consulte os logs e restaure o backup somente com um plano de recuperação validado. Não tente corrigir falha de schema habilitando migrations automáticas no site.
 
 ## Limites conhecidos da versão
 
-O QR de presença em aulas coletivas é um recurso separado do controle de entrada física na academia. O endpoint `POST /api/checkin` ainda não libera acesso e permanece desativado com HTTP 501; não use esse endpoint como controle de catraca. O check-in físico exige uma implementação e homologação próprias antes de ser anunciado como funcional.
+O QR de presença em aulas coletivas é um recurso separado do controle de entrada física na academia. O endpoint `POST /api/checkin` ainda não libera acesso e permanece desativado com HTTP 501; não use esse endpoint como controle de catraca. O controle de entrada por QR Code agora está implementado no branch de homologação: o aluno solicita um QR de uso único com validade de 90 segundos no app, e a recepção valida pela tela `/AccessCheckIn`. Antes de ativá-lo, aplique a migration `20261207193000_AddGymPhysicalAccess` em homologação e depois produção, teste câmera no navegador escolhido e publique a versão mobile correspondente. Não existe integração com catraca física nesta etapa.

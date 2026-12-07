@@ -1,0 +1,118 @@
+@model IReadOnlyList<GymManagementPL.Services.GymAccessService.AccessLogItem>
+@{
+    ViewData["Title"] = "Entrada na academia";
+}
+<section class="container py-4" style="max-width:760px">
+    <div class="rounded-4 p-4 mb-4 text-white" style="background:linear-gradient(120deg,#070093,#2823b2)">
+        <span class="small fw-bold">GYMFLOW · CONTROLE DE ACESSO</span>
+        <h1 class="h2 mt-2 fw-bold">Validar entrada do aluno</h1>
+        <p class="mb-0">Aponte a câmera para o QR Code temporário apresentado pelo aluno.</p>
+    </div>
+    @if (TempData["SuccessMessage"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+    @if (TempData["ErrorMessage"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+        <div class="d-flex gap-2 flex-wrap mb-3">
+            <button id="startCamera" class="btn btn-primary" type="button" style="background:#070093">Abrir câmera</button>
+            <button id="stopCamera" class="btn btn-outline-secondary" type="button" disabled>Parar câmera</button>
+        </div>
+        <div id="reader" class="w-100 rounded-3 overflow-hidden" style="max-width:520px;margin:auto;display:none"></div>
+        <p id="cameraStatus" class="small text-muted mt-2" aria-live="polite">A câmera só será ativada quando você tocar em “Abrir câmera”.</p>
+        <hr />
+        <h2 class="h5">Ou digite o código</h2>
+        <form asp-controller="AccessCheckIn" asp-action="Confirm" method="post">
+            @Html.AntiForgeryToken()
+            <label for="token" class="form-label">Código QR (conteúdo)</label>
+            <input id="token" name="Token" class="form-control mb-3" maxlength="120" autocomplete="off"
+                   placeholder="GYMFLOW-ACCESS:..." required />
+            <button class="btn btn-primary" type="submit" style="background:#070093">Validar entrada</button>
+        </form>
+    </div>
+    <p class="small text-muted mt-3">O QR expira em 90 segundos e só pode liberar uma entrada. A validação exige matrícula vigente e usuário da recepção autenticado.</p>
+    <div class="card border-0 shadow-sm rounded-4 p-4 mt-4">
+        <h2 class="h5 fw-bold">Últimas tentativas de acesso</h2>
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted mb-0">Ainda não há registros de entrada.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Data/hora</th><th>Aluno</th><th>Resultado</th><th>Funcionário</th></tr></thead>
+                    <tbody>
+                    @foreach (var log in Model)
+                    {
+                        <tr>
+                            <td>@log.CreatedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@(log.MemberName ?? "Não identificado")</td>
+                            <td><span class="badge @(log.AccessGranted ? "bg-success" : "bg-danger")">@(log.AccessGranted ? "Liberado" : "Negado")</span><div class="small text-muted">@log.ResultMessage</div></td>
+                            <td>@(string.IsNullOrWhiteSpace(log.StaffName) ? "Não identificado" : log.StaffName)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
+@section Scripts {
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<script>
+(() => {
+    const reader = document.getElementById('reader');
+    const start = document.getElementById('startCamera');
+    const stop = document.getElementById('stopCamera');
+    const input = document.getElementById('token');
+    const status = document.getElementById('cameraStatus');
+    let scanner = null;
+    let running = false;
+
+    const stopCamera = async () => {
+        if (scanner) {
+            try { await scanner.stop(); } catch { /* A câmera pode já estar parada. */ }
+        }
+        if (scanner) {
+            try { scanner.clear(); } catch { /* Limpeza visual apenas. */ }
+        }
+        scanner = null;
+        running = false;
+        reader.style.display = 'none';
+        start.disabled = false;
+        stop.disabled = true;
+    };
+
+    start.addEventListener('click', async () => {
+        if (!window.Html5Qrcode) {
+            status.textContent = 'Leitor de QR indisponível. Verifique a conexão ou digite o código abaixo.';
+            return;
+        }
+        try {
+            reader.style.display = 'block';
+            scanner = new Html5Qrcode('reader');
+            start.disabled = true;
+            stop.disabled = false;
+            status.textContent = 'Solicitando acesso à câmera...';
+            await scanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
+                async (decodedText) => {
+                    if (!running && !scanner) return;
+                    input.value = decodedText;
+                    status.textContent = 'QR identificado. Enviando para validação...';
+                    await stopCamera();
+                    input.form.requestSubmit();
+                },
+                () => { /* Ignora quadros sem QR; a leitura continua ativa. */ }
+            );
+            running = true;
+            status.textContent = 'Câmera ativa. Posicione o QR Code dentro da área de leitura.';
+        } catch {
+            await stopCamera();
+            status.textContent = 'Não foi possível abrir a câmera. Verifique a permissão ou digite o código.';
+        }
+    });
+    stop.addEventListener('click', () => { void stopCamera(); });
+    window.addEventListener('pagehide', () => { void stopCamera(); });
+})();
+</script>
+}

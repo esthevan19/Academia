@@ -1,5 +1,6 @@
 using GymManagementDAL.Data.Contexts;
 using GymManagementDAL.Entities;
+using GymManagementPL.Services;
 using GymManagementDAL.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -12,7 +13,7 @@ if (string.IsNullOrWhiteSpace(connection) || !connection.Contains("Database=GymF
 
 const string priorMigration = "20261117180000_AddStudentWorkouts";
 const string renewalMigration = "20261119190000_AllowMembershipRenewals";
-const string categoryMigration = "20261207180000_IncreaseCategoryNameLength";
+const string physicalAccessMigration = "20261207193000_AddGymPhysicalAccess";
 var options = new DbContextOptionsBuilder<GymDbContext>()
     .UseSqlServer(connection, sql => sql.EnableRetryOnFailure(3))
     // Os scripts históricos são a referência para este banco descartável.
@@ -80,7 +81,7 @@ try
             INSERT INTO Memberships (MemberId, PlanId, StartDate, EndDate)
             VALUES ({memberId}, {planId}, {oldStart}, {oldEnd})
             """);
-        var sql = db.GetService<IMigrator>().GenerateScript(priorMigration, categoryMigration,
+        var sql = db.GetService<IMigrator>().GenerateScript(priorMigration, physicalAccessMigration,
             MigrationsSqlGenerationOptions.Idempotent);
         var batches = System.Text.RegularExpressions.Regex.Split(sql, @"(?im)^\s*GO\s*$");
         db.Database.OpenConnection();
@@ -112,6 +113,13 @@ try
         });
         // Confirma que a migration permite as categorias oficiais com mais de 20 caracteres.
         db.Categories.Add(new Category { CategoryName = "Treinamento funcional" });
+        db.GymAccessTokens.Add(new GymAccessToken
+        {
+            MemberId = memberId,
+            TokenHash = new string('A', 64),
+            CreatedAt = DateTime.Now,
+            ExpiresAtUtc = DateTime.UtcNow.AddMinutes(1)
+        });
         db.Workouts.Add(new Workout
         {
             MemberId = memberId,
@@ -124,6 +132,22 @@ try
             }
         });
         db.SaveChanges();
+
+        // Exercita o fluxo real de entrada: QR anterior invalidado, QR atual aceito uma vez e replay negado.
+        var accessService = new GymAccessService(db);
+        var firstQr = accessService.IssueAsync(memberId).GetAwaiter().GetResult();
+        var currentQr = accessService.IssueAsync(memberId).GetAwaiter().GetResult();
+        if (!firstQr.Success || !currentQr.Success || string.IsNullOrWhiteSpace(firstQr.Token) ||
+            string.IsNullOrWhiteSpace(currentQr.Token))
+            throw new Exception("Não foi possível emitir QR temporário para aluno com matrícula vigente.");
+
+        var superseded = accessService.ValidateAsync(firstQr.Token, "integration-staff").GetAwaiter().GetResult();
+        var granted = accessService.ValidateAsync(currentQr.Token, "integration-staff").GetAwaiter().GetResult();
+        var replay = accessService.ValidateAsync(currentQr.Token, "integration-staff").GetAwaiter().GetResult();
+        var noMembership = accessService.IssueAsync(int.MaxValue).GetAwaiter().GetResult();
+        if (superseded.Success || !granted.Success || replay.Success || noMembership.Success ||
+            db.GymAccessLogs.Count(x => x.MemberId == memberId) != 3)
+            throw new Exception("Falha na validação de matrícula, uso único ou auditoria do QR de entrada.");
     }
 
     using (var verify = new GymDbContext(options))
@@ -135,15 +159,17 @@ try
         var plan = verify.Plans.AsNoTracking().SingleOrDefault(x => x.Id == planId);
         var longCategory = verify.Categories.AsNoTracking()
             .SingleOrDefault(x => x.CategoryName == "Treinamento funcional");
+        var accessToken = verify.GymAccessTokens.AsNoTracking().Where(x => x.MemberId == memberId).OrderByDescending(x => x.Id).FirstOrDefault();
+        var accessLogs = verify.GymAccessLogs.AsNoTracking().Where(x => x.MemberId == memberId).ToList();
 
         if (member is null || member.HealthRecord?.BloodType != "O+" ||
-            longCategory is null || longCategory.CategoryName.Length <= 20 ||
+            longCategory is null || longCategory.CategoryName.Length <= 20 || accessToken is null || accessToken.UsedAtUtc is null || accessToken.AccessGranted != true || accessLogs.Count != 3 || !accessLogs.Any(x => x.AccessGranted) || !accessLogs.Any(x => !x.AccessGranted) ||
             enrollments.Count != 2 || enrollments[0].Id == enrollments[1].Id || plan is null || !plan.IsActive ||
             workout is null || workout.Exercises.Count != 1)
             throw new Exception("Falha de gravação ou leitura de aluno, saúde, plano, matrícula ou treino.");
 
         Console.WriteLine("SQL Server: migração a partir do esquema anterior preservou a matrícula vencida e aceitou a renovação do mesmo plano.");
-        Console.WriteLine("SQL Server: aluno, ficha de saúde, plano, matrícula e treino gravados e lidos de outra conexão.");
+        Console.WriteLine("SQL Server: aluno, ficha de saúde, plano, matrícula, treino e auditoria de acesso gravados e lidos de outra conexão.");
     }
 }
 finally
