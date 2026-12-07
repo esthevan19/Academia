@@ -12,7 +12,8 @@ public sealed class AccessCheckInController : Controller
     public AccessCheckInController(GymAccessService access) => _access = access;
 
     [HttpGet]
-    public IActionResult Index() => View();
+    public async Task<IActionResult> Index(CancellationToken ct) =>
+        View(await _access.RecentLogsAsync(ct));
 
     public sealed class ScanInput { public string? Token { get; set; } }
 
