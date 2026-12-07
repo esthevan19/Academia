@@ -22,6 +22,8 @@ public sealed class GymAccessApiController : ControllerBase
     [Authorize(Roles = "Aluno")]
     public async Task<IActionResult> MyQr(CancellationToken ct)
     {
+        Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+        Response.Headers.Pragma = "no-cache";
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var memberClaim = User.FindFirstValue("gymflow:member_id");
         if (string.IsNullOrWhiteSpace(userId) || !int.TryParse(memberClaim, out var memberId) || memberId <= 0 ||
