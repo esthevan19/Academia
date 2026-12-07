@@ -6,16 +6,21 @@
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
+-- As novas modalidades em português ultrapassam o limite antigo de varchar(20).
+-- Preserva o tipo, a nulabilidade e os dados existentes.
+ALTER TABLE dbo.Categories
+    ALTER COLUMN CategoryName varchar(80) NOT NULL;
+
 INSERT INTO dbo.Categories (CategoryName)
 SELECT source.CategoryName
 FROM (VALUES
-    (N'Musculação'),
-    (N'Treinamento funcional'),
-    (N'Condicionamento físico'),
-    (N'Avaliação física'),
-    (N'Treinamento personalizado'),
-    (N'Alongamento e mobilidade'),
-    (N'Preparação física geral')
+    ('Musculação'),
+    ('Treinamento funcional'),
+    ('Condicionamento físico'),
+    ('Avaliação física'),
+    ('Treinamento personalizado'),
+    ('Alongamento e mobilidade'),
+    ('Preparação física geral')
 ) AS source(CategoryName)
 WHERE NOT EXISTS
 (
