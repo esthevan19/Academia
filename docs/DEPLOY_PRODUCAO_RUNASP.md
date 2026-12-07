@@ -18,7 +18,16 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
 2. Ative uma janela de manutenção e impeça novos cadastros/renovações durante a atualização.
 3. Faça backup completo do banco `db80215` e confirme que o backup pode ser restaurado.
 4. Exporte/registre a contagem de linhas de `Memberships`, `Categories` e `__EFMigrationsHistory`.
-5. Consulte `__EFMigrationsHistory` e compare cada migration aplicada com o histórico esperado no repositório. Se houver migration desconhecida, ausente ou aplicada manualmente sem registro, PARE e investigue antes de executar o script.
+5. Consulte `__EFMigrationsHistory` e compare cada migration aplicada com a sequência esperada no repositório:
+   - `20251014085127_InitialCreate`
+   - `20251111071634_ModifyPhotoColumnInMemberTable`
+   - `20251112084805_AddIdentityTables`
+   - `20260713182808_FixPhoneConstraint`
+   - `20261117180000_AddStudentWorkouts`
+   - `20261119190000_AllowMembershipRenewals`
+   - `20261207180000_IncreaseCategoryNameLength`
+
+   Se houver migration desconhecida, ausente ou aplicada manualmente sem registro, PARE e investigue antes de executar o script.
 
 ## Ordem da atualização
 
