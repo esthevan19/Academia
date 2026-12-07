@@ -7,6 +7,16 @@ on:
     branches: [main]
     paths:
       - 'GymManagementDAL/Migrations/20261119190000_AllowMembershipRenewals.cs'
+      - 'GymManagementDAL/Migrations/20261207180000_IncreaseCategoryNameLength.cs'
+      - '.github/workflows/mvc-publish-package.yml'
+      - 'GymManagementPL/Controllers/HomeController.cs'
+      - 'GymManagementPL/Views/Home/Privacy.cshtml'
+      - 'GymManagementPL/Views/Account/Login.cshtml'
+      - 'GymManagementPL/Views/Register/Index.cshtml'
+      - 'GymManagementPL/Views/Shared/_Layout.cshtml'
+      - 'docs/DEPLOY_PRODUCAO_RUNASP.md'
+      - 'docs/RENOVACAO_MATRICULAS.md'
+      - 'scripts/smoke-production.sh'
   push:
     branches:
       - main
@@ -31,8 +41,27 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
+      - name: Install Entity Framework CLI
+        run: dotnet tool install --global dotnet-ef --version 9.0.11
+      - name: Add .NET tools to PATH
+        run: echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Publish MVC/API
         run: dotnet publish GymManagementPL/GymManagementPL.csproj --configuration Release --output ./publish --self-contained false /p:UseAppHost=false
+      - name: Generate idempotent SQL for all pending migrations
+        run: |
+          mkdir -p deployment
+          dotnet ef migrations script --idempotent \
+            --project GymManagementDAL/GymManagementDAL.csproj \
+            --startup-project GymManagementPL/GymManagementPL.csproj \
+            --configuration Release \
+            --output deployment/GymFlow-Migrations-Idempotent.sql
+          test -s deployment/GymFlow-Migrations-Idempotent.sql
+          grep -q '20261119190000_AllowMembershipRenewals' deployment/GymFlow-Migrations-Idempotent.sql
+          grep -q '20261207180000_IncreaseCategoryNameLength' deployment/GymFlow-Migrations-Idempotent.sql
+      - name: Copy category seed script and release guide
+        run: |
+          cp database/scripts/2026-12-04-categorias-aulas-ptbr.sql deployment/
+          cp docs/DEPLOY_PRODUCAO_RUNASP.md deployment/
       - name: Remove development-only configuration
         run: rm -f publish/appsettings.Development.json
       - name: Create deploy package
@@ -46,7 +75,11 @@ jobs:
       - name: Upload deployable files
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.event_name == 'pull_request' && 'GymFlow-MVC-Renovacao-Homologacao' || 'GymFlow-MVC-MonsterASP' }}
-          path: GymFlow-MVC-MonsterASP.zip
+          name: ${{ github.event_name == 'pull_request' && 'GymFlow-MVC-Homologacao' || 'GymFlow-MVC-MonsterASP' }}
+          path: |
+            GymFlow-MVC-MonsterASP.zip
+            deployment/GymFlow-Migrations-Idempotent.sql
+            deployment/2026-12-04-categorias-aulas-ptbr.sql
+            deployment/DEPLOY_PRODUCAO_RUNASP.md
           if-no-files-found: error
           retention-days: 30

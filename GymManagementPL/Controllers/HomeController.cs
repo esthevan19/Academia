@@ -17,6 +17,12 @@ namespace GymManagementPL.Controllers
             _logger = logger;
         }
         [AllowAnonymous]
+        public IActionResult Privacy()
+        {
+            return View();
+        }
+
+        [AllowAnonymous]
         public IActionResult Error()
         {
             Response.StatusCode = StatusCodes.Status500InternalServerError;

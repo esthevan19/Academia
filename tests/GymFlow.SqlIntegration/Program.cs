@@ -12,6 +12,7 @@ if (string.IsNullOrWhiteSpace(connection) || !connection.Contains("Database=GymF
 
 const string priorMigration = "20261117180000_AddStudentWorkouts";
 const string renewalMigration = "20261119190000_AllowMembershipRenewals";
+const string categoryMigration = "20261207180000_IncreaseCategoryNameLength";
 var options = new DbContextOptionsBuilder<GymDbContext>()
     .UseSqlServer(connection, sql => sql.EnableRetryOnFailure(3))
     // Os scripts históricos são a referência para este banco descartável.
@@ -79,7 +80,7 @@ try
             INSERT INTO Memberships (MemberId, PlanId, StartDate, EndDate)
             VALUES ({memberId}, {planId}, {oldStart}, {oldEnd})
             """);
-        var sql = db.GetService<IMigrator>().GenerateScript(priorMigration, renewalMigration,
+        var sql = db.GetService<IMigrator>().GenerateScript(priorMigration, categoryMigration,
             MigrationsSqlGenerationOptions.Idempotent);
         var batches = System.Text.RegularExpressions.Regex.Split(sql, @"(?im)^\s*GO\s*$");
         db.Database.OpenConnection();
@@ -109,6 +110,8 @@ try
             CreatedAt = DateTime.Today,
             EndDate = DateTime.Today.AddDays(30)
         });
+        // Confirma que a migration permite as categorias oficiais com mais de 20 caracteres.
+        db.Categories.Add(new Category { CategoryName = "Treinamento funcional" });
         db.Workouts.Add(new Workout
         {
             MemberId = memberId,
@@ -130,8 +133,11 @@ try
             .OrderBy(x => x.CreatedAt).ToList();
         var workout = verify.Workouts.AsNoTracking().Include(x => x.Exercises).SingleOrDefault(x => x.MemberId == memberId);
         var plan = verify.Plans.AsNoTracking().SingleOrDefault(x => x.Id == planId);
+        var longCategory = verify.Categories.AsNoTracking()
+            .SingleOrDefault(x => x.CategoryName == "Treinamento funcional");
 
         if (member is null || member.HealthRecord?.BloodType != "O+" ||
+            longCategory is null || longCategory.CategoryName.Length <= 20 ||
             enrollments.Count != 2 || enrollments[0].Id == enrollments[1].Id || plan is null || !plan.IsActive ||
             workout is null || workout.Exercises.Count != 1)
             throw new Exception("Falha de gravação ou leitura de aluno, saúde, plano, matrícula ou treino.");

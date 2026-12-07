@@ -1,0 +1,73 @@
+# Publicação segura do GymFlow na MonsterASP / RunASP
+
+Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP publish package**. O workflow apenas gera arquivos; ele não publica automaticamente nem executa comandos no banco de produção.
+
+## Arquivos do artefato
+
+- `GymFlow-MVC-MonsterASP.zip`: aplicação MVC + API compilada em Release.
+- `GymFlow-Migrations-Idempotent.sql`: script EF Core idempotente com as migrations do projeto.
+- `2026-12-04-categorias-aulas-ptbr.sql`: aumenta com segurança o limite da categoria e insere as modalidades oficiais sem duplicar.
+- Este guia.
+
+## Antes de tocar na produção
+
+1. Revise a página `GymManagementPL/Views/Home/Privacy.cshtml`: substitua todos os campos `[PREENCHER]` pelos dados verdadeiros do controlador (razão social/nome, CNPJ/CPF, endereço e canal de privacidade). Confirme as finalidades, bases legais para dados comuns e sensíveis, prazos de retenção, operadores e eventual transferência internacional com o responsável pela academia. Não publique a política com campos em aberto.
+2. Confirme que o canal de privacidade informado realmente é monitorado e que existe um processo para atender solicitações dos titulares.
+
+1. Confirme que o artefato foi gerado a partir do commit que será publicado.
+2. Ative uma janela de manutenção e impeça novos cadastros/renovações durante a atualização.
+3. Faça backup completo do banco `db80215` e confirme que o backup pode ser restaurado.
+4. Exporte/registre a contagem de linhas de `Memberships`, `Categories` e `__EFMigrationsHistory`.
+5. Consulte `__EFMigrationsHistory` e compare cada migration aplicada com a sequência esperada no repositório:
+   - `20251014085127_InitialCreate`
+   - `20251111071634_ModifyPhotoColumnInMemberTable`
+   - `20251112084805_AddIdentityTables`
+   - `20260713182808_FixPhoneConstraint`
+   - `20261117180000_AddStudentWorkouts`
+   - `20261119190000_AllowMembershipRenewals`
+   - `20261207180000_IncreaseCategoryNameLength`
+
+   Se houver migration desconhecida, ausente ou aplicada manualmente sem registro, PARE e investigue antes de executar o script.
+
+## Ordem da atualização
+
+1. Em uma cópia de homologação do banco, execute primeiro `GymFlow-Migrations-Idempotent.sql`.
+2. Confirme que as migrations registradas em `__EFMigrationsHistory` correspondem às migrations esperadas e que os dados antigos continuam presentes.
+3. Ainda em homologação, execute `2026-12-04-categorias-aulas-ptbr.sql`. Ele usa transação e não remove categorias existentes.
+4. Teste login MVC, cadastro de aluno, criação/consulta de matrícula, renovação do mesmo plano, categorias e aulas.
+5. Só depois de homologar, repita a sequência no banco de produção durante a janela de manutenção.
+6. Publique o conteúdo de `GymFlow-MVC-MonsterASP.zip` no diretório da aplicação e reinicie o site pelo painel da hospedagem.
+7. Mantenha `Database__ApplyMigrations=false`. Não habilite migrations automáticas em produção.
+8. No GitHub, execute manualmente o workflow **Read-only hosted API smoke tests** depois de publicar a versão correspondente. Ele não altera dados e confirma as páginas públicas e o bloqueio das rotas privadas sem token.
+9. Faça os testes pós-publicação abaixo antes de reabrir o sistema.
+
+**Não execute os dois scripts às cegas.** O script EF é idempotente em relação ao histórico EF, mas isso não corrige um banco cujo histórico foi alterado manualmente ou que recebeu mudanças fora das migrations. A idempotência também não substitui backup nem homologação.
+
+## Configuração persistente de Data Protection
+
+O código aceita a variável de ambiente `DataProtection__KeysDirectory`. No painel da hospedagem, configure-a com um caminho **absoluto, privado e persistente**, fora de `wwwroot` e fora da pasta substituída a cada publicação. O diretório precisa permitir leitura/escrita pelo processo do site.
+
+No Windows, a aplicação protege as chaves com DPAPI. Não use uma pasta temporária nem apague essa pasta ao publicar: perder as chaves pode invalidar cookies e tokens de proteção já emitidos. Se a hospedagem não disponibilizar uma pasta privada persistente, confirme com o suporte da MonsterASP qual caminho persistente deve ser usado antes de reabrir o site.
+
+Mantenha também:
+- `ASPNETCORE_ENVIRONMENT=Production`
+- `Database__ApplyMigrations=false`
+- `Jwt__Key` configurada como segredo forte, nunca dentro do repositório
+- connection string configurada no painel, nunca no arquivo público do projeto
+
+## Testes pós-publicação
+
+- `GET /api/health` deve responder HTTP 200 e `status: ok`.
+- `/Account/Login` deve carregar em HTTPS.
+- Rotas privadas da API sem token devem responder HTTP 401.
+- Entrar no MVC com uma conta de teste autorizada.
+- Cadastrar um aluno de homologação e confirmar que permanece após atualizar a página.
+- Criar/consultar uma matrícula e verificar o histórico de renovação.
+- Criar uma aula e validar reserva/cancelamento.
+- Conferir as permissões de cada perfil sem usar contas reais de alunos para testes destrutivos.
+
+Se qualquer etapa falhar, mantenha a manutenção ativa, consulte os logs e restaure o backup somente com um plano de recuperação validado. Não tente corrigir falha de schema habilitando migrations automáticas no site.
+
+## Limites conhecidos da versão
+
+O QR de presença em aulas coletivas é um recurso separado do controle de entrada física na academia. O endpoint `POST /api/checkin` ainda não libera acesso e permanece desativado com HTTP 501; não use esse endpoint como controle de catraca. O check-in físico exige uma implementação e homologação próprias antes de ser anunciado como funcional.

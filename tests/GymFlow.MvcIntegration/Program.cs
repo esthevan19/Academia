@@ -71,9 +71,17 @@ try
 
     using var healthResponse = await client.GetAsync("/api/health");
     var health = await healthResponse.Content.ReadAsStringAsync();
-    if (healthResponse.StatusCode != HttpStatusCode.OK || !health.Contains("20261120-review-1"))
-        throw new InvalidOperationException($"Verificação pública de saúde falhou: HTTP {(int)healthResponse.StatusCode}.");
-    Console.WriteLine("OK: /api/health confirma conexão ao SQL de teste e revisão publicada.");
+    using var healthJson = JsonDocument.Parse(health);
+    var healthRoot = healthJson.RootElement;
+    var hasRevision = healthRoot.TryGetProperty("revision", out var revision) &&
+                      !string.IsNullOrWhiteSpace(revision.GetString());
+    if (healthResponse.StatusCode != HttpStatusCode.OK ||
+        !healthRoot.TryGetProperty("application", out var application) ||
+        application.GetString() != "GymFlow" ||
+        !healthRoot.TryGetProperty("status", out var healthStatus) ||
+        healthStatus.GetString() != "ok" || !hasRevision)
+        throw new InvalidOperationException($"Verificação pública de saúde falhou: HTTP {(int)healthResponse.StatusCode}. Body={health[..Math.Min(500, health.Length)]}");
+    Console.WriteLine($"OK: /api/health confirma conexão ao SQL de teste e revisão {revision.GetString()}.");
 
     using var pageResponse = await client.GetAsync("/Member/Create");
     var html = await pageResponse.Content.ReadAsStringAsync();
