@@ -68,7 +68,7 @@
     let running = false;
 
     const stopCamera = async () => {
-        if (scanner && running) {
+        if (scanner) {
             try { await scanner.stop(); } catch { /* A câmera pode já estar parada. */ }
         }
         if (scanner) {
