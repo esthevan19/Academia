@@ -30,7 +30,7 @@ public sealed class AddGymPhysicalAccess : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_GymAccessTokens", x => x.Id);
-                table.ForeignKey("FK_GymAccessTokens_Members_MemberId", x => x.MemberId, "Members", "Id", onDelete: ReferentialAction.Restrict);
+                table.ForeignKey("FK_GymAccessTokens_Members_MemberId", x => x.MemberId, "Members", "Id", onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(
