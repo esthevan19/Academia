@@ -83,19 +83,20 @@ public sealed class GymAccessService
 
         if (credential.ExpiresAtUtc < now)
         {
-            await ConsumeAsync(credential.Id, staffUserId, now, false, "QR Code expirado.", ct);
-            return await RecordDeniedAsync(credential.MemberId, hash, staffUserId, "QR Code expirado. Peça ao aluno para gerar outro.", ct);
+            return await ConsumeAndRecordDeniedAsync(credential.Id, credential.MemberId, hash, staffUserId,
+                now, "QR Code expirado. Peça ao aluno para gerar outro.", ct);
         }
 
         var membershipActive = await _db.Memberships.AsNoTracking().AnyAsync(
             x => x.MemberId == credential.MemberId && x.CreatedAt <= nowLocal && x.EndDate >= nowLocal, ct);
         if (!membershipActive)
         {
-            await ConsumeAsync(credential.Id, staffUserId, now, false, "Matrícula não vigente.", ct);
-            return await RecordDeniedAsync(credential.MemberId, hash, staffUserId, "Matrícula não vigente. Entrada não autorizada.", ct);
+            return await ConsumeAndRecordDeniedAsync(credential.Id, credential.MemberId, hash, staffUserId,
+                now, "Matrícula não vigente. Entrada não autorizada.", ct);
         }
 
-        // Atualização condicional atômica: duas recepções não conseguem consumir o mesmo QR.
+        // Consumo e auditoria compartilham transação: não existe QR consumido sem log de entrada.
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
         var consumed = await _db.GymAccessTokens
             .Where(x => x.Id == credential.Id && x.UsedAtUtc == null && x.ExpiresAtUtc >= now)
             .ExecuteUpdateAsync(setters => setters
@@ -105,7 +106,10 @@ public sealed class GymAccessService
                 .SetProperty(x => x.ResultMessage, "Entrada autorizada."), ct);
 
         if (consumed != 1)
+        {
+            await transaction.RollbackAsync(ct);
             return await RecordDeniedAsync(credential.MemberId, hash, staffUserId, "QR Code expirado ou já utilizado.", ct);
+        }
 
         await _db.GymAccessLogs.AddAsync(new GymAccessLog
         {
@@ -117,17 +121,32 @@ public sealed class GymAccessService
             CreatedAt = nowLocal
         }, ct);
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return new(true, "Entrada autorizada.", credential.Member.Name);
     }
 
-    private async Task ConsumeAsync(int id, string staffUserId, DateTime now, bool granted, string message, CancellationToken ct)
+    private async Task<ValidateResult> ConsumeAndRecordDeniedAsync(
+        int tokenId, int memberId, string hash, string staffUserId, DateTime now, string message, CancellationToken ct)
     {
-        await _db.GymAccessTokens.Where(x => x.Id == id && x.UsedAtUtc == null)
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        await _db.GymAccessTokens.Where(x => x.Id == tokenId && x.UsedAtUtc == null)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(x => x.UsedAtUtc, now)
                 .SetProperty(x => x.UsedByUserId, staffUserId)
-                .SetProperty(x => x.AccessGranted, granted)
+                .SetProperty(x => x.AccessGranted, false)
                 .SetProperty(x => x.ResultMessage, message), ct);
+        _db.GymAccessLogs.Add(new GymAccessLog
+        {
+            MemberId = memberId,
+            StaffUserId = staffUserId,
+            AccessGranted = false,
+            ResultMessage = message,
+            TokenHash = hash,
+            CreatedAt = BrazilClock.Now
+        });
+        await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new(false, message);
     }
 
     private async Task<ValidateResult> RecordDeniedAsync(int? memberId, string? hash, string staffUserId, string message, CancellationToken ct)
