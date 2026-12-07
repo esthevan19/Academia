@@ -18,7 +18,7 @@ public sealed class GymAccessApiController : ControllerBase
     private readonly GymDbContext _db;
     public GymAccessApiController(GymAccessService access, GymDbContext db) { _access = access; _db = db; }
 
-    [HttpGet("mine/qr")]
+    [HttpPost("mine/qr")]
     [Authorize(Roles = "Aluno")]
     public async Task<IActionResult> MyQr(CancellationToken ct)
     {
