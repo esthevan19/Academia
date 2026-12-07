@@ -15,7 +15,7 @@
             <button id="startCamera" class="btn btn-primary" type="button" style="background:#070093">Abrir câmera</button>
             <button id="stopCamera" class="btn btn-outline-secondary" type="button" disabled>Parar câmera</button>
         </div>
-        <video id="camera" class="w-100 rounded-3 bg-dark" style="max-height:360px;display:none" playsinline></video>
+        <div id="reader" class="w-100 rounded-3 overflow-hidden" style="max-width:520px;margin:auto;display:none"></div>
         <p id="cameraStatus" class="small text-muted mt-2" aria-live="polite">A câmera só será ativada quando você tocar em “Abrir câmera”.</p>
         <hr />
         <h2 class="h5">Ou digite o código</h2>
@@ -56,55 +56,63 @@
     </div>
 </section>
 @section Scripts {
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script>
 (() => {
-    const video = document.getElementById('camera');
+    const reader = document.getElementById('reader');
     const start = document.getElementById('startCamera');
     const stop = document.getElementById('stopCamera');
     const input = document.getElementById('token');
     const status = document.getElementById('cameraStatus');
-    let stream = null, scanning = false, detector = null, frame = 0;
-    const stopCamera = () => {
-        scanning = false;
-        if (frame) cancelAnimationFrame(frame);
-        if (stream) stream.getTracks().forEach(track => track.stop());
-        stream = null; video.srcObject = null; video.style.display = 'none';
-        start.disabled = false; stop.disabled = true;
+    let scanner = null;
+    let running = false;
+
+    const stopCamera = async () => {
+        if (scanner && running) {
+            try { await scanner.stop(); } catch { /* A câmera pode já estar parada. */ }
+        }
+        if (scanner) {
+            try { scanner.clear(); } catch { /* Limpeza visual apenas. */ }
+        }
+        scanner = null;
+        running = false;
+        reader.style.display = 'none';
+        start.disabled = false;
+        stop.disabled = true;
     };
-    const scan = async () => {
-        if (!scanning) return;
-        try {
-            if (video.readyState >= 2) {
-                const codes = await detector.detect(video);
-                if (codes.length && codes[0].rawValue) {
-                    input.value = codes[0].rawValue;
-                    status.textContent = 'QR identificado. Enviando para validação...';
-                    stopCamera();
-                    input.form.requestSubmit();
-                    return;
-                }
-            }
-        } catch { /* Continua tentando; câmera pode não suportar todos os formatos. */ }
-        frame = requestAnimationFrame(scan);
-    };
+
     start.addEventListener('click', async () => {
-        if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-            status.textContent = 'Leitor automático indisponível neste navegador. Digite o código abaixo.';
+        if (!window.Html5Qrcode) {
+            status.textContent = 'Leitor de QR indisponível. Verifique a conexão ou digite o código abaixo.';
             return;
         }
         try {
-            detector = new BarcodeDetector({ formats: ['qr_code'] });
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-            video.srcObject = stream; video.style.display = 'block';
-            await video.play(); scanning = true; start.disabled = true; stop.disabled = false;
-            status.textContent = 'Câmera ativa. Posicione o QR Code dentro da imagem.';
-            scan();
+            reader.style.display = 'block';
+            scanner = new Html5Qrcode('reader');
+            start.disabled = true;
+            stop.disabled = false;
+            status.textContent = 'Solicitando acesso à câmera...';
+            await scanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
+                async (decodedText) => {
+                    if (!running && !scanner) return;
+                    input.value = decodedText;
+                    status.textContent = 'QR identificado. Enviando para validação...';
+                    await stopCamera();
+                    input.form.requestSubmit();
+                },
+                () => { /* Ignora quadros sem QR; a leitura continua ativa. */ }
+            );
+            running = true;
+            status.textContent = 'Câmera ativa. Posicione o QR Code dentro da área de leitura.';
         } catch {
-            stopCamera(); status.textContent = 'Não foi possível abrir a câmera. Verifique a permissão ou digite o código.';
+            await stopCamera();
+            status.textContent = 'Não foi possível abrir a câmera. Verifique a permissão ou digite o código.';
         }
     });
-    stop.addEventListener('click', stopCamera);
-    window.addEventListener('pagehide', stopCamera);
+    stop.addEventListener('click', () => { void stopCamera(); });
+    window.addEventListener('pagehide', () => { void stopCamera(); });
 })();
 </script>
 }
