@@ -1,10 +1,9 @@
 name: Read-only hosted API smoke tests
 
 on:
-  push:
-    branches:
-      - main
-      - fix/data-integrity-memberships-20261119
+  # Executar manualmente somente depois de publicar a versão correspondente.
+  # O repositório não faz deploy automático; rodar em cada push causaria falso alerta
+  # enquanto a hospedagem ainda estiver na versão anterior.
   workflow_dispatch:
 
 jobs:
