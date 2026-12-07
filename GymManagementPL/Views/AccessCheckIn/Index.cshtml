@@ -1,3 +1,4 @@
+@model IReadOnlyList<GymManagementPL.Services.GymAccessService.AccessLogItem>
 @{
     ViewData["Title"] = "Entrada na academia";
 }
@@ -27,6 +28,32 @@
         </form>
     </div>
     <p class="small text-muted mt-3">O QR expira em 90 segundos e só pode liberar uma entrada. A validação exige matrícula vigente e usuário da recepção autenticado.</p>
+    <div class="card border-0 shadow-sm rounded-4 p-4 mt-4">
+        <h2 class="h5 fw-bold">Últimas tentativas de acesso</h2>
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted mb-0">Ainda não há registros de entrada.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Data/hora</th><th>Aluno</th><th>Resultado</th><th>Funcionário</th></tr></thead>
+                    <tbody>
+                    @foreach (var log in Model)
+                    {
+                        <tr>
+                            <td>@log.CreatedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@(log.MemberName ?? "Não identificado")</td>
+                            <td><span class="badge @(log.AccessGranted ? "bg-success" : "bg-danger")">@(log.AccessGranted ? "Liberado" : "Negado")</span><div class="small text-muted">@log.ResultMessage</div></td>
+                            <td>@(string.IsNullOrWhiteSpace(log.StaffUserId) ? "—" : log.StaffUserId)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
 </section>
 @section Scripts {
 <script>
