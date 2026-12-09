@@ -76,7 +76,7 @@ This system focuses on **role-based access**, **membership management**, **sessi
 - **Authentication & Authorization:** ASP.NET Core Identity  
 - **Database:** SQL Server  
 - **ORM:** Entity Framework Core 10  
-- **Mapping:** Mapster 7.4.0 (MIT)  
+- **Mapping:** Mapster 10.0.14 (MIT)  
 - **Pattern:** Repository + Unit of Work
 
 ---
