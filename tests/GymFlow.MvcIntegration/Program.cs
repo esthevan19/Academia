@@ -7,6 +7,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
 using GymManagementDAL.Data.Contexts;
+using GymManagementDAL.Data.DataSeed;
 using GymManagementDAL.Entities;
 using GymManagementDAL.Entities.Enums;
 using GymManagementBLL.Services.Classes;
@@ -395,6 +396,12 @@ try
         var lockoutPassword = "Gf1!" + Guid.NewGuid().ToString("N");
         using (var scope = factory.Services.CreateScope())
         {
+            var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+            var seedLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("RoleSeedIntegration");
+            if (!await IdentityDbContextSeeding.SeedRolesAsync(roleManager, seedLogger) ||
+                !await IdentityDbContextSeeding.SeedRolesAsync(roleManager, seedLogger))
+                throw new Exception("Seed de perfis não é idempotente.");
+
             var identityPolicy = scope.ServiceProvider.GetRequiredService<IOptions<IdentityOptions>>().Value;
             if (identityPolicy.Password.RequiredLength < 12 || identityPolicy.Password.RequiredUniqueChars < 4 ||
                 !identityPolicy.Password.RequireDigit || !identityPolicy.Password.RequireUppercase ||
