@@ -16,6 +16,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
@@ -98,9 +99,9 @@ namespace GymManagementPL
                 options.SupportedCultures = new[] { brazilCulture };
                 options.SupportedUICultures = new[] { brazilCulture };
             });
-            builder.Services.AddDbContext<GymDbContext>(optoins =>
+            builder.Services.AddDbContext<GymDbContext>(options =>
             {
-                optoins.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
             });
             builder.Services.AddScoped<ClassAttendanceService>();
             builder.Services.AddScoped<GymAccessService>();
@@ -139,7 +140,25 @@ namespace GymManagementPL
                 Config.Lockout.MaxFailedAccessAttempts = 5;
                 Config.Lockout.AllowedForNewUsers = true;
             }).AddEntityFrameworkStores<GymDbContext>()
-            .AddDefaultTokenProviders(); ;
+            .AddDefaultTokenProviders();
+            builder.Services.ConfigureApplicationCookie(options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SecurePolicy = builder.Environment.IsProduction()
+                    ? CookieSecurePolicy.Always
+                    : CookieSecurePolicy.SameAsRequest;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+            });
+
+            builder.Services.AddAntiforgery(options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SecurePolicy = builder.Environment.IsProduction()
+                    ? CookieSecurePolicy.Always
+                    : CookieSecurePolicy.SameAsRequest;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+            });
+
 
             // JWT para o aplicativo mobile. Configure Jwt__Key como variável de ambiente.
             var jwtKey = builder.Configuration["Jwt:Key"];
@@ -254,6 +273,21 @@ namespace GymManagementPL
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
+
+            app.Use(async (context, next) =>
+            {
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                    context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+                    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+                    // A câmera permanece disponível na própria origem para o leitor de QR Code.
+                    context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
+                    return Task.CompletedTask;
+                });
+
+                await next();
+            });
 
             app.UseRequestLocalization();
             app.UseHttpsRedirection();
