@@ -169,7 +169,7 @@ try
         using var editPage = await client.GetAsync($"/Plan/Edit/{editablePlan.Id}");
         var editHtml = await editPage.Content.ReadAsStringAsync();
         if (editPage.StatusCode != HttpStatusCode.OK ||
-            !editHtml.Contains("name=\\"PlanName\\"", StringComparison.Ordinal) ||
+            !editHtml.Contains("name=\"PlanName\"", StringComparison.Ordinal) ||
             Regex.IsMatch(editHtml, @"<input[^>]*name=""PlanName""[^>]*readonly", RegexOptions.IgnoreCase))
             throw new Exception("O campo Nome do plano não está editável na tela MVC.");
         var editTokenInput = Regex.Match(editHtml, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
