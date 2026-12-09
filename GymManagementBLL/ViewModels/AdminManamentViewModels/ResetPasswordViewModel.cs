@@ -13,7 +13,7 @@ namespace GymManagementBLL.ViewModels.AdminManamentViewModels
         public string Id { get; set; } = null!;
          
         [Required(ErrorMessage = "Informe a nova senha.")]
-        [MinLength(8, ErrorMessage = "A senha precisa ter pelo menos 8 caracteres.")]
+        [MinLength(12, ErrorMessage = "A senha precisa ter pelo menos 12 caracteres.")]
         [DataType(DataType.Password)]
         [Display(Name = "Nova senha")]
         public string NewPassword { get; set; } = null!;
