@@ -177,13 +177,13 @@ try
         var accessLogs = verify.GymAccessLogs.AsNoTracking().Where(x => x.MemberId == memberId).ToList();
 
         if (member is null || member.HealthRecord?.BloodType != "O+" ||
-            longCategory is null || longCategory.CategoryName.Length <= 20 || accessToken is null || accessToken.UsedAtUtc is null || accessToken.AccessGranted != true || accessLogs.Count != 3 || !accessLogs.Any(x => x.AccessGranted) || !accessLogs.Any(x => !x.AccessGranted) ||
+            longCategory is null || longCategory.CategoryName.Length <= 20 || accessToken is null || accessToken.UsedAtUtc is null || accessToken.AccessGranted != true || accessLogs.Count != 5 || !accessLogs.Any(x => x.AccessGranted) || !accessLogs.Any(x => !x.AccessGranted) ||
             enrollments.Count != 2 || enrollments[0].Id == enrollments[1].Id || plan is null || !plan.IsActive ||
             workout is null || workout.Exercises.Count != 1)
             throw new Exception("Falha de gravação ou leitura de aluno, saúde, plano, matrícula ou treino.");
 
         Console.WriteLine("SQL Server: migração a partir do esquema anterior preservou a matrícula vencida e aceitou a renovação do mesmo plano.");
-        Console.WriteLine("SQL Server: aluno, ficha de saúde, plano, matrícula, treino e auditoria de acesso gravados e lidos de outra conexão.");
+        Console.WriteLine("SQL Server: aluno, ficha de saúde, plano, matrícula, treino e auditoria de acesso e concorrência de QR validadas em conexões independentes.");
     }
 }
 finally
