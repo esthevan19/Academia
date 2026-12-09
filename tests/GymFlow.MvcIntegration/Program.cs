@@ -390,6 +390,41 @@ try
                 throw new Exception("O sistema aceitou reserva para aula que ocorre depois do vencimento da matrícula.");
         }
 
+        // Confirma política forte do Identity e bloqueio após cinco falhas consecutivas.
+        var lockoutEmail = $"lockout-{suffix}@example.com";
+        var lockoutPassword = "Gf1!" + Guid.NewGuid().ToString("N");
+        using (var scope = factory.Services.CreateScope())
+        {
+            var identityPolicy = scope.ServiceProvider.GetRequiredService<IOptions<IdentityOptions>>().Value;
+            if (identityPolicy.Password.RequiredLength < 12 || identityPolicy.Password.RequiredUniqueChars < 4 ||
+                !identityPolicy.Password.RequireDigit || !identityPolicy.Password.RequireUppercase ||
+                !identityPolicy.Password.RequireLowercase || !identityPolicy.Password.RequireNonAlphanumeric ||
+                identityPolicy.Lockout.MaxFailedAccessAttempts != 5 ||
+                identityPolicy.Lockout.DefaultLockoutTimeSpan != TimeSpan.FromMinutes(15))
+                throw new Exception("A política de senha ou bloqueio do Identity está abaixo do padrão esperado.");
+
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var account = new ApplicationUser { UserName = lockoutEmail, Email = lockoutEmail, FirstName = "Teste", LastName = "Bloqueio" };
+            if (!(await users.CreateAsync(account, lockoutPassword)).Succeeded ||
+                !(await users.AddToRoleAsync(account, "Aluno")).Succeeded)
+                throw new Exception("Falha ao preparar conta de teste de bloqueio.");
+        }
+        using (var lockoutClient = factory.CreateClient())
+        {
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                using var failedLogin = await lockoutClient.PostAsJsonAsync("/api/auth/login",
+                    new { email = lockoutEmail, password = "SenhaIncorreta!123" });
+                if (failedLogin.StatusCode != HttpStatusCode.Unauthorized)
+                    throw new Exception($"Tentativa incorreta {attempt + 1} retornou HTTP {(int)failedLogin.StatusCode}.");
+            }
+            using var blockedLogin = await lockoutClient.PostAsJsonAsync("/api/auth/login",
+                new { email = lockoutEmail, password = lockoutPassword });
+            if (blockedLogin.StatusCode != HttpStatusCode.Unauthorized)
+                throw new Exception("Conta não foi bloqueada após cinco tentativas de senha incorreta.");
+        }
+        Console.WriteLine("OK: política de senha forte e bloqueio após cinco falhas.");
+
         var testEmail = $"app-{suffix}@example.com";
         var password = "Gf1!" + Guid.NewGuid().ToString("N");
         using (var scope = factory.Services.CreateScope())
