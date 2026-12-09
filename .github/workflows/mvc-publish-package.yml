@@ -22,6 +22,7 @@ on:
       - 'docs/DEPLOY_PRODUCAO_RUNASP.md'
       - 'docs/RENOVACAO_MATRICULAS.md'
       - 'scripts/smoke-production.sh'
+      - 'scripts/Verificar-Migracoes-GymFlow.sql'
   push:
     branches:
       - main
