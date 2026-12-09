@@ -494,7 +494,11 @@ try
     }
     Console.WriteLine("OK: check-in de aula por QR validado com código temporário, antifraude e gravação SQL.");
 
-    using (var privacyClient = factory.CreateClient())
+    using (var privacyClient = factory.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost"),
+        AllowAutoRedirect = false
+    }))
     using (var privacyResponse = await privacyClient.GetAsync("/Home/Privacy"))
     {
         var privacyHtml = await privacyResponse.Content.ReadAsStringAsync();
