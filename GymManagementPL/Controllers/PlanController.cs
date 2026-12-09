@@ -87,6 +87,12 @@ namespace GymManagementPL.Controllers
         [Authorize(Roles = "SuperAdmin,Admin,Gerente")]
         public IActionResult Edit(int id, UpdatePlanViewModel updatedPlan)
         {
+            if (id <= 0)
+            {
+                TempData["ErrorMessage"] = "Identificador do plano inválido.";
+                return RedirectToAction(nameof(Index));
+            }
+
             if (!ModelState.IsValid)
             {
                 ModelState.AddModelError("WrongData", "Confira as informações do plano.");
@@ -102,6 +108,28 @@ namespace GymManagementPL.Controllers
 
             return RedirectToAction(nameof(Index));
 
+        }
+
+        // Exclusão física somente quando não existe nenhuma matrícula vinculada.
+        // O serviço também valida essa regra para impedir exclusões por chamadas diretas.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "SuperAdmin,Admin,Gerente")]
+        public IActionResult Delete(int id)
+        {
+            if (id <= 0)
+            {
+                TempData["ErrorMessage"] = "Identificador do plano inválido.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var result = _planService.DeletePlan(id);
+
+            TempData[result ? "SuccessMessage" : "ErrorMessage"] = result
+                ? "Plano excluído com sucesso."
+                : "Não foi possível excluir o plano. Ele pode não existir ou possuir matrículas vinculadas. Preserve o histórico dos alunos e desative o plano, se necessário.";
+
+            return RedirectToAction(nameof(Index));
         }
 
         [HttpPost]
