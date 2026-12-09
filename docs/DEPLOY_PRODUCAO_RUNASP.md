@@ -45,9 +45,11 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
 
 ## Configuração persistente de Data Protection
 
-O código aceita a variável de ambiente `DataProtection__KeysDirectory`. No painel da hospedagem, configure-a com um caminho **absoluto, privado e persistente**, fora de `wwwroot` e fora da pasta substituída a cada publicação. O diretório precisa permitir leitura/escrita pelo processo do site.
+A aplicação mantém a autodetecção padrão do ASP.NET Core. Como o site é hospedado sob IIS, o framework persiste as chaves no Registro HKLM, com ACL para a identidade do processo do site e proteção DPAPI. Não é necessário configurar manualmente `DataProtection__KeysDirectory` apenas porque essa variável não está definida.
 
-No Windows, a aplicação protege as chaves com DPAPI. Não use uma pasta temporária nem apague essa pasta ao publicar: perder as chaves pode invalidar cookies e tokens de proteção já emitidos. Se a hospedagem não disponibilizar uma pasta privada persistente, confirme com o suporte da MonsterASP qual caminho persistente deve ser usado antes de reabrir o site.
+A variável opcional `DataProtection__KeysDirectory` só deve ser definida se a MonsterASP orientar outro repositório persistente. Nesse caso, use um caminho absoluto, privado, fora de `wwwroot` e fora da pasta substituída pelo WebDeploy, com permissão de leitura/escrita apenas para o processo do site. Não copie caminhos de exemplo nem exponha arquivos de chave.
+
+Após publicação ou reciclagem do AppPool, valide que cookies MVC continuam funcionando. A perda do key ring pode invalidar cookies e tokens de antiforgery já emitidos. Em implantação com várias instâncias, todas precisam compartilhar o mesmo key ring e a mesma proteção.
 
 Mantenha também:
 - `ASPNETCORE_ENVIRONMENT=Production`
