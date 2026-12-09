@@ -47,11 +47,11 @@ This system focuses on **role-based access**, **membership management**, **sessi
 - Types: Basic, Standard, Premium, Annual
 - Features:
   - Activate / Deactivate / Edit
-- Assign members to **one plan only**
+- Maintain an auditable membership history with renewal records
 
 ### Memberships
 - Assign members to plans
-- Prevent duplicate memberships
+- Preserve membership history and allow renewals of the same plan
 - Track status: Active, Expired, Cancelled
 
 ### Sessions
@@ -76,7 +76,7 @@ This system focuses on **role-based access**, **membership management**, **sessi
 - **Authentication & Authorization:** ASP.NET Core Identity  
 - **Database:** SQL Server  
 - **ORM:** Entity Framework Core  
-- **Mapping:** AutoMapper  
+- **Mapping:** Mapster 7.4.0 (MIT)  
 - **Pattern:** Repository + Unit of Work
 
 ---
