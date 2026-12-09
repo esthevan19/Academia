@@ -44,7 +44,7 @@ public class AdminsApiController : ControllerBase
         [Required] string FirstName,
         [Required] string LastName,
         string? PhoneNumber,
-        [Required, MinLength(6)] string Password,
+        [Required, MinLength(12)] string Password,
         [Required] string ConfirmPassword);
 
     [HttpPost("student-account")]

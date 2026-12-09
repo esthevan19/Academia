@@ -3,6 +3,7 @@ using GymManagementPL.Controllers;
 using GymManagementPL.Controllers.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 // Verifica permissões diretamente nos metadados compilados dos controllers.
 // Não acessa nem altera o banco de dados da academia.
@@ -69,5 +70,18 @@ if (!logout.IsDefined(typeof(HttpPostAttribute), true) ||
     !logout.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true))
     throw new Exception("Logout do site deve exigir POST e token antifalsificação.");
 assertions++;
+
+
+void AssertRateLimit(MethodInfo method, string expectedPolicy)
+{
+    var attribute = method.GetCustomAttribute<EnableRateLimitingAttribute>();
+    if (attribute?.PolicyName != expectedPolicy)
+        throw new Exception($"Política de limite ausente ou incorreta: {method.DeclaringType?.Name}.{method.Name}");
+    assertions++;
+}
+
+AssertRateLimit(typeof(AuthController).GetMethod(nameof(AuthController.Login))!, "auth-login");
+AssertRateLimit(typeof(AccountController).GetMethods().Single(m => m.Name == nameof(AccountController.Login) && m.GetParameters().Length == 1), "auth-login");
+AssertRateLimit(typeof(RegisterController).GetMethods().Single(m => m.Name == nameof(RegisterController.Index) && m.GetParameters().Length == 1), "public-register");
 
 Console.WriteLine($"GymFlow: {assertions} verificações de segurança aprovadas.");

@@ -16,6 +16,8 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 namespace GymManagementPL
 {
@@ -48,6 +50,42 @@ namespace GymManagementPL
                 if (OperatingSystem.IsWindows())
                     dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
             }
+
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.OnRejected = async (context, cancellationToken) =>
+                {
+                    context.HttpContext.Response.ContentType = "application/json";
+                    await context.HttpContext.Response.WriteAsJsonAsync(new
+                    {
+                        success = false,
+                        message = "Muitas tentativas. Aguarde antes de tentar novamente."
+                    }, cancellationToken);
+                };
+
+                options.AddPolicy("auth-login", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        }));
+
+                options.AddPolicy("public-register", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 3,
+                            Window = TimeSpan.FromHours(1),
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        }));
+            });
 
             builder.Services.AddControllersWithViews();
             // Exibição e validação numérica padronizadas para o Brasil.
@@ -91,6 +129,15 @@ namespace GymManagementPL
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(Config =>
             {
                 Config.User.RequireUniqueEmail = true;
+                Config.Password.RequiredLength = 12;
+                Config.Password.RequiredUniqueChars = 4;
+                Config.Password.RequireDigit = true;
+                Config.Password.RequireLowercase = true;
+                Config.Password.RequireUppercase = true;
+                Config.Password.RequireNonAlphanumeric = true;
+                Config.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                Config.Lockout.MaxFailedAccessAttempts = 5;
+                Config.Lockout.AllowedForNewUsers = true;
             }).AddEntityFrameworkStores<GymDbContext>()
             .AddDefaultTokenProviders(); ;
 
@@ -211,6 +258,7 @@ namespace GymManagementPL
             app.UseHttpsRedirection();
             app.UseStaticFiles();
             app.UseRouting();
+            app.UseRateLimiter();
 
             app.UseAuthentication();
 

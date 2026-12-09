@@ -36,7 +36,7 @@ namespace GymManagementBLL.ViewModels.AdminManamentViewModels
         public string? PhoneNumber { get; set; }
 
         [Required(ErrorMessage = "Informe a senha.")]
-        [MinLength(8, ErrorMessage = "A senha precisa ter pelo menos 8 caracteres.")]
+        [MinLength(12, ErrorMessage = "A senha precisa ter pelo menos 12 caracteres.")]
         [DataType(DataType.Password)]
         [Display(Name = "Senha")]
         

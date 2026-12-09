@@ -3,6 +3,7 @@ using GymManagementPL.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GymManagementPL.Controllers;
 
@@ -28,6 +29,7 @@ public sealed class RegisterController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("public-register")]
     public async Task<IActionResult> Index(CadastroPublicoViewModel model)
     {
         if (User.Identity?.IsAuthenticated == true)
@@ -65,7 +67,7 @@ public sealed class RegisterController : Controller
                 var mensagem = erro.Code switch
                 {
                     "DuplicateEmail" or "DuplicateUserName" => "Este e-mail já possui uma conta.",
-                    "PasswordTooShort" => "A senha precisa ter pelo menos 8 caracteres.",
+                    "PasswordTooShort" => "A senha precisa ter pelo menos 12 caracteres.",
                     "PasswordRequiresDigit" => "Inclua ao menos um número na senha.",
                     "PasswordRequiresUpper" => "Inclua ao menos uma letra maiúscula na senha.",
                     "PasswordRequiresLower" => "Inclua ao menos uma letra minúscula na senha.",

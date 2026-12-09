@@ -2,6 +2,7 @@ using GymManagementBLL.ViewModels.AccountViewModels;
 using GymManagementDAL.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GymManagementPL.Controllers;
 
@@ -21,6 +22,7 @@ public class AccountController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("auth-login")]
     public async Task<IActionResult> Login(LoginViewModel viewModel)
     {
         if (!ModelState.IsValid) return View(viewModel);

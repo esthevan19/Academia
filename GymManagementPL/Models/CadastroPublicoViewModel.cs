@@ -10,7 +10,7 @@ public sealed class CadastroPublicoViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Informe uma senha.")]
-    [StringLength(100, MinimumLength = 8, ErrorMessage = "A senha deve ter pelo menos 8 caracteres.")]
+    [StringLength(100, MinimumLength = 12, ErrorMessage = "A senha deve ter pelo menos 12 caracteres.")]
     [DataType(DataType.Password)]
     [Display(Name = "Senha")]
     public string Password { get; set; } = string.Empty;
