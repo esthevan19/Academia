@@ -72,10 +72,10 @@ This system focuses on **role-based access**, **membership management**, **sessi
 ## ⚙️ System Architecture
 
 - **Frontend:** HTML5, CSS3, Bootstrap 5, JavaScript  
-- **Backend:** ASP.NET Core MVC (.NET 9)  
+- **Backend:** ASP.NET Core MVC (.NET 10 LTS)  
 - **Authentication & Authorization:** ASP.NET Core Identity  
 - **Database:** SQL Server  
-- **ORM:** Entity Framework Core  
+- **ORM:** Entity Framework Core 10  
 - **Mapping:** Mapster 7.4.0 (MIT)  
 - **Pattern:** Repository + Unit of Work
 
