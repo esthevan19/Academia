@@ -95,6 +95,8 @@ namespace GymManagementPL.Controllers
 
         }
 
+        // Dados de saúde são sensíveis (LGPD): recepção não precisa acessá-los.
+        [Authorize(Roles = "SuperAdmin,Admin,Gerente")]
         public IActionResult HealthRecordDetails(int id)
         {
 
