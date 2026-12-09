@@ -34,32 +34,51 @@ public sealed class GymAccessService
 
     public async Task<IssueResult> IssueAsync(int memberId, CancellationToken ct = default)
     {
-        var nowUtc = DateTime.UtcNow;
-        var nowLocal = BrazilClock.Now;
-        var active = await _db.Memberships.AsNoTracking().AnyAsync(
-            x => x.MemberId == memberId && x.CreatedAt <= nowLocal && x.EndDate >= nowLocal, ct);
-        if (!active) return new(false, "Sua matrícula não está vigente. Procure a recepção.");
+        if (memberId <= 0)
+            return new(false, "Cadastro de aluno inválido.");
 
-        // Token aleatório opaco: não contém nome, e-mail ou ID do aluno.
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        // Uma nova emissão invalida QR anteriores ainda não utilizados do mesmo aluno.
-        await _db.GymAccessTokens
-            .Where(x => x.MemberId == memberId && x.UsedAtUtc == null && x.ExpiresAtUtc >= nowUtc)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(x => x.UsedAtUtc, nowUtc)
-                .SetProperty(x => x.AccessGranted, false)
-                .SetProperty(x => x.ResultMessage, "QR substituído por uma nova emissão."), ct);
-
-        _db.GymAccessTokens.Add(new GymAccessToken
+        // A emissão, invalidação dos QR anteriores e criação do novo token são
+        // uma única transação serializável. Duas requisições simultâneas não
+        // conseguem deixar dois QR Codes ativos para o mesmo aluno.
+        var strategy = _db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            MemberId = memberId,
-            TokenHash = Hash(token),
-            CreatedAt = nowLocal,
-            ExpiresAtUtc = nowUtc.Add(TokenLifetime)
+            await using var transaction = await _db.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable, ct);
+
+            var nowUtc = DateTime.UtcNow;
+            var nowLocal = BrazilClock.Now;
+            var active = await _db.Memberships.AsNoTracking().AnyAsync(
+                x => x.MemberId == memberId && x.CreatedAt <= nowLocal && x.EndDate >= nowLocal, ct);
+            if (!active)
+            {
+                await transaction.RollbackAsync(ct);
+                return new IssueResult(false, "Sua matrícula não está vigente. Procure a recepção.");
+            }
+
+            var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+            await _db.GymAccessTokens
+                .Where(x => x.MemberId == memberId && x.UsedAtUtc == null && x.ExpiresAtUtc >= nowUtc)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.UsedAtUtc, nowUtc)
+                    .SetProperty(x => x.AccessGranted, false)
+                    .SetProperty(x => x.ResultMessage, "QR substituído por uma nova emissão."), ct);
+
+            _db.GymAccessTokens.Add(new GymAccessToken
+            {
+                MemberId = memberId,
+                TokenHash = Hash(token),
+                CreatedAt = nowLocal,
+                ExpiresAtUtc = nowUtc.Add(TokenLifetime)
+            });
+            await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+
+            return new IssueResult(true, "Apresente este QR Code à recepção.",
+                token, (int)TokenLifetime.TotalSeconds);
         });
-        await _db.SaveChangesAsync(ct);
-        return new(true, "Apresente este QR Code à recepção.", token, (int)TokenLifetime.TotalSeconds);
     }
 
     public async Task<ValidateResult> ValidateAsync(string? token, string staffUserId, CancellationToken ct = default)
@@ -88,19 +107,39 @@ public sealed class GymAccessService
                 now, "QR Code expirado. Peça ao aluno para gerar outro.", ct);
         }
 
-        var membershipActive = await _db.Memberships.AsNoTracking().AnyAsync(
-            x => x.MemberId == credential.MemberId && x.CreatedAt <= nowLocal && x.EndDate >= nowLocal, ct);
-        if (!membershipActive)
-        {
-            return await ConsumeAndRecordDeniedAsync(credential.Id, credential.MemberId, hash, staffUserId,
-                now, "Matrícula não vigente. Entrada não autorizada.", ct);
-        }
-
         // A estratégia de retry do SQL Server deve executar a transação como uma unidade.
         var strategy = _db.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
-            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            await using var transaction = await _db.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable, ct);
+
+            // Revalida a matrícula dentro da mesma transação que consome o QR.
+            var membershipActive = await _db.Memberships.AsNoTracking().AnyAsync(
+                x => x.MemberId == credential.MemberId && x.CreatedAt <= nowLocal && x.EndDate >= nowLocal, ct);
+            if (!membershipActive)
+            {
+                await _db.GymAccessTokens
+                    .Where(x => x.Id == credential.Id && x.UsedAtUtc == null)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.UsedAtUtc, now)
+                        .SetProperty(x => x.UsedByUserId, staffUserId)
+                        .SetProperty(x => x.AccessGranted, false)
+                        .SetProperty(x => x.ResultMessage, "Matrícula não vigente. Entrada não autorizada."), ct);
+                _db.GymAccessLogs.Add(new GymAccessLog
+                {
+                    MemberId = credential.MemberId,
+                    StaffUserId = staffUserId,
+                    AccessGranted = false,
+                    ResultMessage = "Matrícula não vigente. Entrada não autorizada.",
+                    TokenHash = hash,
+                    CreatedAt = nowLocal
+                });
+                await _db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                return new ValidateResult(false, "Matrícula não vigente. Entrada não autorizada.");
+            }
+
             var consumed = await _db.GymAccessTokens
                 .Where(x => x.Id == credential.Id && x.UsedAtUtc == null && x.ExpiresAtUtc >= now)
                 .ExecuteUpdateAsync(setters => setters
