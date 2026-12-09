@@ -112,6 +112,11 @@ try
         !File.Exists(Path.Combine(uploadTestRoot, "images", "members", savedName)))
         throw new Exception("Upload de PNG válido não foi salvo na pasta permitida.");
 
+    using var traversalStream = new MemoryStream(pngSignature);
+    var traversalFile = new FormFile(traversalStream, 0, pngSignature.Length, "PhotoFile", "photo.png");
+    if (uploadService.Upload("../outside", traversalFile) is not null)
+        throw new Exception("Upload aceitou pasta fora da lista permitida.");
+
     if (uploadService.Delete("../" + savedName, "members") ||
         uploadService.Delete(savedName, "../outside") ||
         !uploadService.Delete(savedName, "members"))
@@ -122,7 +127,7 @@ try
     if (uploadService.Upload("members", oversized) is not null)
         throw new Exception("Upload acima de 5 MB foi aceito.");
 
-    assertions += 4;
+    assertions += 5;
     Console.WriteLine("OK: upload valida assinatura, extensão, tamanho e caminhos de arquivo.");
 }
 finally
