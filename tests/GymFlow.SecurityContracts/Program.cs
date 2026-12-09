@@ -36,6 +36,7 @@ void AssertProtectedWithJwt(Type controller)
 
 AssertRole(typeof(MembersApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
 AssertRole(typeof(MembersApiController), nameof(MembersApiController.Delete), "SuperAdmin", "Admin", "Gerente");
+AssertRole(typeof(MemberController), nameof(MemberController.HealthRecordDetails), "SuperAdmin", "Admin", "Gerente");
 AssertRole(typeof(MembershipsApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
 AssertRole(typeof(MembershipsApiController), nameof(MembershipsApiController.Delete), "SuperAdmin", "Admin", "Gerente");
 AssertRole(typeof(PlansApiController), null, "SuperAdmin", "Admin", "Gerente");
