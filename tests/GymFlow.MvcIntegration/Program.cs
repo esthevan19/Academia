@@ -235,9 +235,13 @@ try
 
     // Em banco SQL descartável, validar o ciclo real de presença em aula via QR,
     // sem manipular matrículas ou alunos da MonsterASP.
+    int studentId;
+    string testEmail;
+    string password;
     using (var attendanceDb = new GymDbContext(options))
     {
         var student = await attendanceDb.Members.SingleAsync(x => x.Email == formData["Email"]);
+        studentId = student.Id;
         var instructor = new Trainer
         {
             Name = "Professor Integração",
@@ -432,8 +436,8 @@ try
         }
         Console.WriteLine("OK: política de senha forte e bloqueio após cinco falhas.");
 
-        var testEmail = $"app-{suffix}@example.com";
-        var password = "Gf1!" + Guid.NewGuid().ToString("N");
+        testEmail = $"app-{suffix}@example.com";
+        password = "Gf1!" + Guid.NewGuid().ToString("N");
         using (var scope = factory.Services.CreateScope())
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -484,7 +488,7 @@ try
         var workoutDb = workoutScope.ServiceProvider.GetRequiredService<GymDbContext>();
         var workout = new Workout
         {
-            MemberId = student.Id,
+            MemberId = studentId,
             Name = "Treino antes da edição",
             Category = "Musculação",
             Letter = "A",
@@ -514,7 +518,7 @@ try
         {
             new("__RequestVerificationToken", WebUtility.HtmlDecode(editToken.Groups[1].Value)),
             new("id", workoutId.ToString()),
-            new("memberId", student.Id.ToString()),
+            new("memberId", studentId.ToString()),
             new("name", "Treino atualizado"),
             new("category", "Força"),
             new("letter", "B"),
@@ -568,13 +572,25 @@ try
         otherWorkoutId = otherWorkout.Id;
     }
 
-    using var studentWorkouts = await mobile.GetFromJsonAsync<JsonDocument>("/api/workouts")
+    using var workoutMobile = factory.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost"),
+        AllowAutoRedirect = false
+    });
+    using var workoutLogin = await workoutMobile.PostAsJsonAsync("/api/auth/login",
+        new { email = testEmail, password });
+    workoutLogin.EnsureSuccessStatusCode();
+    using var workoutSession = JsonDocument.Parse(await workoutLogin.Content.ReadAsStringAsync());
+    workoutMobile.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+        "Bearer", workoutSession.RootElement.GetProperty("token").GetString());
+
+    using var studentWorkouts = await workoutMobile.GetFromJsonAsync<JsonDocument>("/api/workouts")
         ?? throw new Exception("API não devolveu os treinos do aluno.");
     var visibleWorkouts = studentWorkouts.RootElement.GetProperty("workouts").EnumerateArray().ToList();
     if (!visibleWorkouts.Any(x => x.GetProperty("id").GetInt32() == workoutId) ||
         visibleWorkouts.Any(x => x.GetProperty("id").GetInt32() == otherWorkoutId))
         throw new Exception("A API de treinos não filtrou os dados pelo aluno vinculado.");
-    using var crossStudentWorkouts = await mobile.GetFromJsonAsync<JsonDocument>(
+    using var crossStudentWorkouts = await workoutMobile.GetFromJsonAsync<JsonDocument>(
         $"/api/workouts?memberId={otherMemberId}")
         ?? throw new Exception("API não devolveu a consulta filtrada de treinos.");
     if (crossStudentWorkouts.RootElement.GetProperty("workouts").GetArrayLength() != 0)
