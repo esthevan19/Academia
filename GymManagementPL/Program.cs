@@ -76,7 +76,16 @@ namespace GymManagementPL
             builder.Services.AddScoped<IBookingRepository, BookingRepository>();
             builder.Services.AddScoped<IBookingService, BookingService>();
             builder.Services.AddScoped<IAdminService, AdminService>();
-            builder.Services.AddAutoMapper(x => x.AddProfile(new MappingProfiles()));
+            // A chave é fornecida exclusivamente pelo ambiente de hospedagem/secret store.
+            // Nunca grave a licença no repositório ou em appsettings.
+            var autoMapperLicenseKey = Environment.GetEnvironmentVariable("AUTOMAPPER_LICENSE_KEY");
+            builder.Services.AddAutoMapper(options =>
+            {
+                if (!string.IsNullOrWhiteSpace(autoMapperLicenseKey))
+                    options.LicenseKey = autoMapperLicenseKey;
+
+                options.AddProfile(new MappingProfiles());
+            });
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(Config =>
             {
                 Config.User.RequireUniqueEmail = true;
