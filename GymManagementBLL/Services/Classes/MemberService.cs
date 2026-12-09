@@ -1,4 +1,4 @@
-using AutoMapper;
+using MapsterMapper;
 using GymManagementDAL.Data.Contexts;
 using Microsoft.EntityFrameworkCore;
 using System.Data;

@@ -76,7 +76,14 @@ namespace GymManagementPL
             builder.Services.AddScoped<IBookingRepository, BookingRepository>();
             builder.Services.AddScoped<IBookingService, BookingService>();
             builder.Services.AddScoped<IAdminService, AdminService>();
-            builder.Services.AddAutoMapper(x => x.AddProfile(new MappingProfiles()));
+            // Mapster é distribuído sob licença MIT e não exige chave comercial.
+            // Validamos as configurações no startup para falhar cedo se houver mapeamento inválido.
+            var mapsterConfig = new Mapster.TypeAdapterConfig();
+            new MappingProfiles().Register(mapsterConfig);
+            mapsterConfig.Compile();
+            builder.Services.AddSingleton(mapsterConfig);
+            builder.Services.AddSingleton<MapsterMapper.IMapper>(
+                new MapsterMapper.Mapper(mapsterConfig));
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(Config =>
             {
                 Config.User.RequireUniqueEmail = true;

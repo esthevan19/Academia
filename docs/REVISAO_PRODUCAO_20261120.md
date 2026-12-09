@@ -1,5 +1,7 @@
 # Revisão de produção: GymFlow / MonsterASP
 
+> Atualizado em 09/12/2026 para refletir a revisão de configuração no branch `fix/production-security-configuration`.
+
 ## Evidências do log fornecido em 20/11/2026
 
 - A aplicação inicia em modo `Production` e responde a consultas reais SQL/Identity.
@@ -15,9 +17,11 @@ Em Windows, os arquivos de chaves serão protegidos por DPAPI no escopo da máqu
 
 **Não publique chaves XML, senhas SQL, tokens ou capturas desse diretório.** Se a pasta ou permissão não for suportada na hospedagem, não configure a variável: a aplicação manterá o mecanismo padrão do ASP.NET Core, que pode ser efêmero. Neste caso, solicite ao suporte da hospedagem um repositório persistente de Data Protection.
 
-## Aviso AutoMapper
+## Mapeamento de objetos
 
-O log mostra que AutoMapper 15.1.4 **não recebeu uma chave de licença**. A versão 15+ usa licença comercial ou licença recíproca com obrigações específicas. **Não foi feito downgrade para 13/14**, pois essas versões têm vulnerabilidade alta publicada. Para uso comercial que exigir licença, configure `AUTOMAPPER_LICENSE_KEY` no painel, conforme sua licença obtida oficialmente; não grave a chave em `appsettings.json` nem no Git. Este aviso, isoladamente, não prova a causa do HTTP 500.
+A dependência AutoMapper 15.1.4 foi removida do projeto e substituída por Mapster 7.4.0, distribuído sob licença MIT. Os mapeamentos utilizados pelos serviços foram migrados para configuração explícita em `MappingProfiles`, compilada durante a inicialização. Não é necessária chave comercial nem variável secreta para o mecanismo de mapeamento.
+
+A substituição deve permanecer coberta pelos testes de integração MVC antes de publicar. Não foram introduzidas chaves/licenças no repositório.
 
 ## Publicação
 
@@ -25,7 +29,7 @@ O log mostra que AutoMapper 15.1.4 **não recebeu uma chave de licença**. A ver
 2. Confirme `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Database__ApplyMigrations=false`.
 3. Atualize o branch `main` no seu computador e publique `GymManagementPL` com o perfil WebDeploy existente.
 4. Se a publicação for feita pelo ZIP de artefato GitHub Actions, extraia o pacote **interno** para a pasta da aplicação: não envie o ZIP de artefato bruto ao servidor sem extração.
-5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261120-review-1`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
+5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261207-release-1`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
 6. Se o HTTP 500 persistir, use o **código de referência** exibido na página atualizada e verifique o log de erro correspondente. Envie só a exceção sem credenciais nem dados de alunos.
 7. Faça login SuperAdmin, abra Alunos > Cadastrar aluno, faça um teste autorizado, retorne à listagem e verifique a persistência. Só então teste os demais perfis e o APK.
 
@@ -33,4 +37,4 @@ O log mostra que AutoMapper 15.1.4 **não recebeu uma chave de licença**. A ver
 
 A suíte `MVC authenticated member create integration` abre e posta um formulário real com antiforgery e persiste em SQL descartável, além de validar o GET e acesso autorizado/negado das páginas dos seis perfis. Os testes em CI **não executam gravação na MonsterASP** nem cobrem um Android físico.
 
-A migração de renovação de matrícula continua pendente (#35, #38) e **não deve ser aplicada em produção** sem alinhamento das migrações e backup.
+A migração de renovação de matrícula e as migrações subsequentes foram exercitadas no teste local de integração SQL Server informado em 09/12/2026, que confirmou a preservação de matrícula vencida e a renovação do mesmo plano. Isso **não substitui** a verificação `dotnet ef migrations has-pending-model-changes` nem o teste em uma cópia restaurada do banco hospedado. Mantenha `Database__ApplyMigrations=false` em produção até existir backup restaurável e homologação em staging.

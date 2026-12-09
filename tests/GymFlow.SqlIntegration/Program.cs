@@ -3,7 +3,6 @@ using GymManagementDAL.Entities;
 using GymManagementPL.Services;
 using GymManagementDAL.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -12,12 +11,9 @@ if (string.IsNullOrWhiteSpace(connection) || !connection.Contains("Database=GymF
     throw new InvalidOperationException("Informe somente uma conexão SQL de teste com Database=GymFlowIntegration. Nunca utilize produção.");
 
 const string priorMigration = "20261117180000_AddStudentWorkouts";
-const string renewalMigration = "20261119190000_AllowMembershipRenewals";
 const string physicalAccessMigration = "20261207193000_AddGymPhysicalAccess";
 var options = new DbContextOptionsBuilder<GymDbContext>()
     .UseSqlServer(connection, sql => sql.EnableRetryOnFailure(3))
-    // Os scripts históricos são a referência para este banco descartável.
-    .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning))
     .Options;
 
 // O banco é criado e apagado exclusivamente no SQL Server efêmero deste workflow.
