@@ -125,6 +125,8 @@ namespace GymManagementBLL.Services.Classes
 
         #endregion
 
+        #region DeletePlan
+
         // Remove somente planos sem qualquer histórico de matrícula.
         // Não apagar matrículas antigas: elas fazem parte do histórico financeiro do aluno.
         public bool DeletePlan(int planId)
