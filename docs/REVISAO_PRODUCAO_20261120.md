@@ -21,9 +21,9 @@ O aviso antigo de "sem pasta persistente explícita" foi removido: ele era engan
 
 ## Mapeamento de objetos
 
-A dependência AutoMapper 15.1.4 foi removida do projeto e substituída por Mapster 7.4.0, distribuído sob licença MIT. Os mapeamentos utilizados pelos serviços foram migrados para configuração explícita em `MappingProfiles`, compilada durante a inicialização. Não é necessária chave comercial nem variável secreta para o mecanismo de mapeamento.
+A dependência AutoMapper 15.1.4 foi removida do projeto e substituída por Mapster 7.4.0 e posteriormente atualizada para 10.0.14, distribuído sob licença MIT. Os mapeamentos utilizados pelos serviços foram migrados para configuração explícita em `MappingProfiles`, compilada durante a inicialização. Não é necessária chave comercial nem variável secreta para o mecanismo de mapeamento.
 
-A substituição passou na CI da PR #60: build Release, contratos de segurança, cadastro MVC autenticado, teste SQL Server e verificação `dotnet ef migrations has-pending-model-changes`. Não são necessárias chaves/licenças para o mapeamento.
+A migração inicial passou na CI da PR #60 e a atualização para Mapster 10.0.14 passou na PR #73: build Release, contratos de segurança, cadastro MVC autenticado, teste SQL Server e verificação `dotnet ef migrations has-pending-model-changes`. Não são necessárias chaves/licenças para o mapeamento.
 
 ## Publicação
 
