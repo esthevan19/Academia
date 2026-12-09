@@ -113,10 +113,11 @@ namespace GymManagementBLL.Services.Classes
                     session.EndDate <= now || session.Capacity <= 0)
                     return false;
 
-                var hasActiveMembership = _db.Memberships.AsNoTracking().Any(x =>
+                // A matrícula precisa cobrir todo o horário da aula, não apenas o instante da reserva.
+                var hasMembershipForSession = _db.Memberships.AsNoTracking().Any(x =>
                     x.MemberId == createdBooking.MemberId &&
-                    x.CreatedAt <= now && x.EndDate >= now);
-                if (!hasActiveMembership) return false;
+                    x.CreatedAt <= session.StartDate && x.EndDate >= session.EndDate);
+                if (!hasMembershipForSession) return false;
 
                 if (_db.Bookings.Any(x => x.MemberId == createdBooking.MemberId &&
                                           x.SessionId == createdBooking.SessionId))
@@ -142,29 +143,36 @@ namespace GymManagementBLL.Services.Classes
         #region IsMemberAttended
         public bool IsMemberAttended(int memberId, int sessionId)
         {
+            if (memberId <= 0 || sessionId <= 0) return false;
+
             try
             {
-                var session = _unitOfWork.SessionRepository.GetById(sessionId);
                 var now = BrazilClock.Now;
-                if (session is null || session.StartDate > now || session.EndDate < now) return false;
+                var session = _db.Sessions.AsNoTracking()
+                    .SingleOrDefault(x => x.Id == sessionId);
+                if (session is null || session.StartDate > now || session.EndDate < now)
+                    return false;
 
-                var memberSession = _unitOfWork.GetRepository<Booking>()
-                                           .GetAll(X => X.MemberId == memberId && X.SessionId == sessionId)
-                                           .FirstOrDefault();
-                if (memberSession is null || memberSession.IsAttended) return false;
+                var hasActiveMembership = _db.Memberships.AsNoTracking().Any(x =>
+                    x.MemberId == memberId && x.CreatedAt <= now && x.EndDate >= now);
+                if (!hasActiveMembership) return false;
 
-                memberSession.IsAttended = true;
-                memberSession.UpdatedAt = DateTime.UtcNow;
+                // UPDATE condicional no SQL torna o check-in atômico: somente uma
+                // requisição concorrente consegue mudar IsAttended de false para true.
+                var updated = _db.Bookings
+                    .Where(x => x.MemberId == memberId && x.SessionId == sessionId && !x.IsAttended)
+                    .ExecuteUpdate(setters => setters
+                        .SetProperty(x => x.IsAttended, true)
+                        .SetProperty(x => x.UpdatedAt, DateTime.UtcNow));
 
-                _unitOfWork.GetRepository<Booking>().Update(memberSession);
-
-                return _unitOfWork.SaveChanges() > 0;
+                return updated == 1;
             }
             catch
             {
                 return false;
             }
         }
+
         #endregion
 
         #region CancelBooking
