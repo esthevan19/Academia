@@ -1,9 +1,15 @@
 using System.Reflection;
 using GymManagementPL.Controllers;
 using GymManagementPL.Controllers.Api;
+using GymManagementBLL.Services.AttachmentService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Text;
 
 // Verifica permissões diretamente nos metadados compilados dos controllers.
 // Não acessa nem altera o banco de dados da academia.
