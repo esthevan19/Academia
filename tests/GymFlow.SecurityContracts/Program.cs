@@ -84,4 +84,62 @@ AssertRateLimit(typeof(AuthController).GetMethod(nameof(AuthController.Login))!,
 AssertRateLimit(typeof(AccountController).GetMethods().Single(m => m.Name == nameof(AccountController.Login) && m.GetParameters().Length == 1), "auth-login");
 AssertRateLimit(typeof(RegisterController).GetMethods().Single(m => m.Name == nameof(RegisterController.Index) && m.GetParameters().Length == 1), "public-register");
 
+
+var uploadTestRoot = Path.Combine(Path.GetTempPath(), "GymFlowUploadTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(uploadTestRoot);
+try
+{
+    var uploadService = new AttachmentService(new TestWebHostEnvironment(uploadTestRoot),
+        NullLogger<AttachmentService>.Instance);
+
+    var htmlBytes = Encoding.UTF8.GetBytes("<html><script>alert(1)</script></html>");
+    using var htmlStream = new MemoryStream(htmlBytes);
+    var disguisedHtml = new FormFile(htmlStream, 0, htmlBytes.Length, "PhotoFile", "payload.jpg");
+    if (uploadService.Upload("members", disguisedHtml) is not null)
+        throw new Exception("Upload aceitou HTML disfarçado de JPEG.");
+
+    var pngSignature = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+    using var pngStream = new MemoryStream(pngSignature);
+    var validPng = new FormFile(pngStream, 0, pngSignature.Length, "PhotoFile", "photo.png");
+    var savedName = uploadService.Upload("members", validPng);
+    if (string.IsNullOrWhiteSpace(savedName) ||
+        !File.Exists(Path.Combine(uploadTestRoot, "images", "members", savedName)))
+        throw new Exception("Upload de PNG válido não foi salvo na pasta permitida.");
+
+    if (uploadService.Delete("../" + savedName, "members") ||
+        uploadService.Delete(savedName, "../outside") ||
+        !uploadService.Delete(savedName, "members"))
+        throw new Exception("Proteção contra path traversal na exclusão de imagens falhou.");
+
+    using var oversizedStream = new MemoryStream(new byte[5 * 1024 * 1024 + 1]);
+    var oversized = new FormFile(oversizedStream, 0, oversizedStream.Length, "PhotoFile", "large.png");
+    if (uploadService.Upload("members", oversized) is not null)
+        throw new Exception("Upload acima de 5 MB foi aceito.");
+
+    assertions += 4;
+    Console.WriteLine("OK: upload valida assinatura, extensão, tamanho e caminhos de arquivo.");
+}
+finally
+{
+    if (Directory.Exists(uploadTestRoot))
+        Directory.Delete(uploadTestRoot, recursive: true);
+}
+
+
 Console.WriteLine($"GymFlow: {assertions} verificações de segurança aprovadas.");
+
+sealed class TestWebHostEnvironment : IWebHostEnvironment
+{
+    public TestWebHostEnvironment(string root)
+    {
+        WebRootPath = root;
+        ContentRootPath = root;
+    }
+
+    public string ApplicationName { get; set; } = "GymFlow.SecurityTests";
+    public string EnvironmentName { get; set; } = "Testing";
+    public string ContentRootPath { get; set; }
+    public string WebRootPath { get; set; }
+    public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+}
