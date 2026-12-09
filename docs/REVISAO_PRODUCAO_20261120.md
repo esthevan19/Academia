@@ -1,11 +1,11 @@
 # Revisão de produção: GymFlow / MonsterASP
 
-> Atualizado em 09/12/2026 para refletir a revisão de configuração no branch `fix/production-security-configuration`.
+> Atualizado em 09/12/2026 para refletir a revisão de configuração no branch `main`.
 
 ## Evidências do log fornecido em 20/11/2026
 
 - A aplicação inicia em modo `Production` e responde a consultas reais SQL/Identity.
-- O log apresenta **Data Protection com chave efêmera** (não persistente) e **aviso de licença AutoMapper**.
+- O log apresenta **Data Protection com chave efêmera** (não persistente) e um aviso de licença do AutoMapper (dependência posteriormente removida).
 - **Não há uma exceção do GET /Member/Create** no trecho compartilhado. Não é possível atribuir o HTTP 500 apenas a essas mensagens.
 - Alterações neste documento não são uma migração do banco: mantenha `Database__ApplyMigrations=false`.
 
@@ -21,7 +21,7 @@ Em Windows, os arquivos de chaves serão protegidos por DPAPI no escopo da máqu
 
 A dependência AutoMapper 15.1.4 foi removida do projeto e substituída por Mapster 7.4.0, distribuído sob licença MIT. Os mapeamentos utilizados pelos serviços foram migrados para configuração explícita em `MappingProfiles`, compilada durante a inicialização. Não é necessária chave comercial nem variável secreta para o mecanismo de mapeamento.
 
-A substituição deve permanecer coberta pelos testes de integração MVC antes de publicar. Não foram introduzidas chaves/licenças no repositório.
+A substituição passou na CI da PR #60: build Release, contratos de segurança, cadastro MVC autenticado, teste SQL Server e verificação `dotnet ef migrations has-pending-model-changes`. Não são necessárias chaves/licenças para o mapeamento.
 
 ## Publicação
 
@@ -37,4 +37,4 @@ A substituição deve permanecer coberta pelos testes de integração MVC antes 
 
 A suíte `MVC authenticated member create integration` abre e posta um formulário real com antiforgery e persiste em SQL descartável, além de validar o GET e acesso autorizado/negado das páginas dos seis perfis. Os testes em CI **não executam gravação na MonsterASP** nem cobrem um Android físico.
 
-A migração de renovação de matrícula e as migrações subsequentes foram exercitadas no teste local de integração SQL Server informado em 09/12/2026, que confirmou a preservação de matrícula vencida e a renovação do mesmo plano. Isso **não substitui** a verificação `dotnet ef migrations has-pending-model-changes` nem o teste em uma cópia restaurada do banco hospedado. Mantenha `Database__ApplyMigrations=false` em produção até existir backup restaurável e homologação em staging.
+A migração de renovação de matrícula e as migrações subsequentes passaram no teste de integração SQL Server efêmero. A CI também executa `dotnet ef migrations has-pending-model-changes`, sem ignorar o alerta, e confirmou que o modelo corresponde ao snapshot. Isso **não substitui** o teste em uma cópia restaurada do banco hospedado. Mantenha `Database__ApplyMigrations=false` em produção até existir backup restaurável e homologação em staging.
