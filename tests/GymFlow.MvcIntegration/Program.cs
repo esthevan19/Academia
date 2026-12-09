@@ -136,6 +136,7 @@ try
 
 
 
+    var newPlanName = "Plano MVC " + Guid.NewGuid().ToString("N")[..7];
     using (var createPlanPage = await client.GetAsync("/Plan/Create"))
     {
         var planHtml = await createPlanPage.Content.ReadAsStringAsync();
@@ -144,7 +145,6 @@ try
         var planTokenInput = Regex.Match(planHtml, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
         var planToken = Regex.Match(planTokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
         if (!planToken.Success) throw new Exception("Cadastro de plano sem antiforgery.");
-        var newPlanName = "Plano MVC " + Guid.NewGuid().ToString("N")[..7];
         using var createPlanReply = await client.PostAsync("/Plan/Create", new FormUrlEncodedContent(
             new Dictionary<string, string>
             {
