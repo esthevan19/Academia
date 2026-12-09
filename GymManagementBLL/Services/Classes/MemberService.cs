@@ -115,10 +115,10 @@ namespace GymManagementBLL.Services.Classes
                 if (createdMember.PhotoFile is not null && createdMember.PhotoFile.Length > 0)
                 {
                     var uploadedPhoto = _attachmentService.Upload("members", createdMember.PhotoFile);
-                    if (!string.IsNullOrEmpty(uploadedPhoto))
-                    {
-                        photoName = uploadedPhoto;
-                    }
+                    if (string.IsNullOrEmpty(uploadedPhoto))
+                        return false;
+
+                    photoName = uploadedPhoto;
                 }
 
                 var member = _mapper.Map<Member>(createdMember);

@@ -12,6 +12,13 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.3" />
+    <!-- Overrides patched transitives used by the scaffolding tool (GHSA-g4vj-cjjj-v7hg). -->
+    <PackageReference Include="NuGet.Packaging" Version="6.12.5">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="NuGet.Protocol" Version="6.12.5">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
       <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
       <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
