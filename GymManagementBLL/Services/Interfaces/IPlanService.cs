@@ -19,6 +19,8 @@ namespace GymManagementBLL.Services.Interfaces
 
         bool UpdatePlan(int planId, UpdatePlanViewModel updatedPlan);
 
+        bool DeletePlan(int planId);
+
         bool PlanStatusToggle(int planId);
 
 
