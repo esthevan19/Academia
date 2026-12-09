@@ -61,6 +61,7 @@ jobs:
             --configuration Release \
             --output deployment/GymFlow-Migrations-Idempotent.sql
           test -s deployment/GymFlow-Migrations-Idempotent.sql
+          grep -q '20261117180000_AddStudentWorkouts' deployment/GymFlow-Migrations-Idempotent.sql
           grep -q '20261119190000_AllowMembershipRenewals' deployment/GymFlow-Migrations-Idempotent.sql
           grep -q '20261207180000_IncreaseCategoryNameLength' deployment/GymFlow-Migrations-Idempotent.sql
           grep -q '20261207193000_AddGymPhysicalAccess' deployment/GymFlow-Migrations-Idempotent.sql
@@ -68,6 +69,7 @@ jobs:
         run: |
           cp database/scripts/2026-12-04-categorias-aulas-ptbr.sql deployment/
           cp docs/DEPLOY_PRODUCAO_RUNASP.md deployment/
+          cp scripts/Verificar-Migracoes-GymFlow.sql deployment/
       - name: Remove development-only configuration
         run: rm -f publish/appsettings.Development.json
       - name: Create deploy package
@@ -87,5 +89,6 @@ jobs:
             deployment/GymFlow-Migrations-Idempotent.sql
             deployment/2026-12-04-categorias-aulas-ptbr.sql
             deployment/DEPLOY_PRODUCAO_RUNASP.md
+            deployment/Verificar-Migracoes-GymFlow.sql
           if-no-files-found: error
           retention-days: 30
