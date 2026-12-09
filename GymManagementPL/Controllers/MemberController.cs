@@ -47,6 +47,8 @@ namespace GymManagementPL.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
         public IActionResult CreateMember(CreateMemberViewModel createdMember)
         {
             if (createdMember is null)
