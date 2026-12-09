@@ -16,5 +16,7 @@ namespace GymManagementDAL.Repositories.Interfaces
 
         int GetCountOfBooksSlots(int sessionId);
 
+        bool HasTrainerConflict(int trainerId, DateTime startDate, DateTime endDate, int? excludingSessionId = null);
+
     }
 }
