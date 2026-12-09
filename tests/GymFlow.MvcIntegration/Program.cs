@@ -490,6 +490,18 @@ try
     }
     Console.WriteLine("OK: check-in de aula por QR validado com código temporário, antifraude e gravação SQL.");
 
+    using (var privacyClient = factory.CreateClient())
+    using (var privacyResponse = await privacyClient.GetAsync("/Home/Privacy"))
+    {
+        var privacyHtml = await privacyResponse.Content.ReadAsStringAsync();
+        if (privacyResponse.StatusCode != HttpStatusCode.OK ||
+            !privacyHtml.Contains("[NOME EMPRESARIAL OU RAZÃO SOCIAL DA ACADEMIA]") ||
+            privacyHtml.Contains("contato@gymflowacademia.com.br") ||
+            privacyHtml.Contains("responsável informado: Esthevan"))
+            throw new Exception("A página pública de privacidade não está como modelo seguro ou expõe dados fictícios.");
+    }
+    Console.WriteLine("OK: política de privacidade acessível anonimamente e sem identidade/contato fictício.");
+
     // Testa também telas reais de todos os perfis, sem alterar produção.
     // Cada caso usa uma identidade simulada somente no test host isolado.
     var pageChecks = new (string Role, string Path, HttpStatusCode Status)[]
