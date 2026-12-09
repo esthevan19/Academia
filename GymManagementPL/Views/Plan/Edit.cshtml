@@ -22,7 +22,8 @@
                                 <label asp-for="PlanName" class="form-label fw-semibold">
                                     Nome do plano <span class="text-danger">*</span>
                                 </label>
-                                <input asp-for="PlanName" class="form-control" readonly />
+                                <input asp-for="PlanName" class="form-control" maxlength="100" autocomplete="off" />
+                                <span asp-validation-for="PlanName" class="text-danger"></span>
                             </div>
 
                             <div class="col-md-6">

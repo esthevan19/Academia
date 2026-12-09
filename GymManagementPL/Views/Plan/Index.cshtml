@@ -93,6 +93,12 @@
                                                 </button>
                                             }
                                         </form>
+                                        <form method="post" asp-action="Delete" asp-route-id="@plan.Id" class="flex-fill"
+                                              onsubmit="return confirm('Deseja realmente excluir este plano? Planos com matrículas vinculadas não podem ser excluídos.');">
+                                            <button type="submit" class="btn btn-outline btn-sm w-100 text-danger">
+                                                <i class="bi bi-trash me-1"></i>Excluir
+                                            </button>
+                                        </form>
                                     </div>
                                     }
                                 </div>

@@ -136,6 +136,7 @@ try
 
 
 
+    var newPlanName = "Plano MVC " + Guid.NewGuid().ToString("N")[..7];
     using (var createPlanPage = await client.GetAsync("/Plan/Create"))
     {
         var planHtml = await createPlanPage.Content.ReadAsStringAsync();
@@ -144,7 +145,6 @@ try
         var planTokenInput = Regex.Match(planHtml, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
         var planToken = Regex.Match(planTokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
         if (!planToken.Success) throw new Exception("Cadastro de plano sem antiforgery.");
-        var newPlanName = "Plano MVC " + Guid.NewGuid().ToString("N")[..7];
         using var createPlanReply = await client.PostAsync("/Plan/Create", new FormUrlEncodedContent(
             new Dictionary<string, string>
             {
@@ -161,6 +161,76 @@ try
             throw new Exception("Plano não persistiu preço em reais corretamente no SQL.");
     }
     Console.WriteLine("OK: cadastro MVC de plano com antiforgery, preço pt-BR e persistência SQL.");
+
+    // Edição: o nome deve ser editável e persistir junto com os demais campos.
+    using (var planLookup = new GymDbContext(options))
+    {
+        var editablePlan = await planLookup.Plans.AsNoTracking().SingleAsync(x => x.Name == newPlanName);
+        using var editPage = await client.GetAsync($"/Plan/Edit/{editablePlan.Id}");
+        var editHtml = await editPage.Content.ReadAsStringAsync();
+        if (editPage.StatusCode != HttpStatusCode.OK ||
+            !editHtml.Contains("name=\"PlanName\"", StringComparison.Ordinal) ||
+            Regex.IsMatch(editHtml, @"<input[^>]*name=""PlanName""[^>]*readonly", RegexOptions.IgnoreCase))
+            throw new Exception("O campo Nome do plano não está editável na tela MVC.");
+        var editTokenInput = Regex.Match(editHtml, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
+        var editToken = Regex.Match(editTokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
+        if (!editToken.Success) throw new Exception("Edição do plano sem token antiforgery.");
+
+        var renamed = "Plano renomeado " + Guid.NewGuid().ToString("N")[..7];
+        using var editReply = await client.PostAsync($"/Plan/Edit/{editablePlan.Id}", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value),
+                ["PlanName"] = renamed,
+                ["Description"] = "Plano de integração automatizada atualizado",
+                ["DurationDays"] = "45",
+                ["Price"] = "149,90"
+            }));
+        if (editReply.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception($"Edição do plano não redirecionou: HTTP {(int)editReply.StatusCode}.");
+        planLookup.ChangeTracker.Clear();
+        var updated = await planLookup.Plans.AsNoTracking().SingleAsync(x => x.Id == editablePlan.Id);
+        if (updated.Name != renamed || updated.DurationDays != 45 || updated.Price != 149.90m)
+            throw new Exception("Nome, duração e preço do plano não foram persistidos corretamente.");
+        
+        // Matrícula vencida também protege o plano contra exclusão, preservando o histórico.
+        var student = await planLookup.Members.AsNoTracking().SingleAsync(x => x.Email == formData["Email"]);
+        planLookup.Memberships.Add(new Membership
+        {
+            MemberId = student.Id, PlanId = editablePlan.Id,
+            CreatedAt = BrazilClock.Now.AddDays(-60), EndDate = BrazilClock.Now.AddDays(-30)
+        });
+        await planLookup.SaveChangesAsync();
+
+        using var deleteReply = await client.PostAsync($"/Plan/Delete/{editablePlan.Id}",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value)
+            }));
+        if (deleteReply.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception("A tentativa de exclusão protegida não retornou ao índice.");
+        if (!await planLookup.Plans.AsNoTracking().AnyAsync(x => x.Id == editablePlan.Id))
+            throw new Exception("Plano com matrícula histórica foi excluído indevidamente.");
+        
+        // Plano sem qualquer matrícula pode ser removido.
+        var disposablePlan = new Plan
+        {
+            Name = "Plano descartável " + Guid.NewGuid().ToString("N")[..7],
+            Description = "Plano sem matrícula para teste",
+            DurationDays = 15, Price = 49.90m, IsActive = true
+        };
+        planLookup.Plans.Add(disposablePlan);
+        await planLookup.SaveChangesAsync();
+        using var deleteOrphan = await client.PostAsync($"/Plan/Delete/{disposablePlan.Id}",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value)
+            }));
+        if (deleteOrphan.StatusCode != HttpStatusCode.Redirect ||
+            await planLookup.Plans.AsNoTracking().AnyAsync(x => x.Id == disposablePlan.Id))
+            throw new Exception("Plano sem matrícula não foi excluído.");
+    }
+    Console.WriteLine("OK: edição do nome/duração/preço; exclusão de plano sem vínculos; bloqueio de plano com histórico de matrícula.");
 
     // Em banco SQL descartável, validar o ciclo real de presença em aula via QR,
     // sem manipular matrículas ou alunos da MonsterASP.

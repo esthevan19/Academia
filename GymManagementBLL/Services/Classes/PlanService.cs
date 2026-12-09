@@ -94,7 +94,7 @@ namespace GymManagementBLL.Services.Classes
         public UpdatePlanViewModel? GetPlanToUpdate(int planId)
         {
             var plan = _unitOfWork.GetRepository<Plan>().GetById(planId);
-            if (plan == null || plan.IsActive == false || HasActivateMemberships(planId))
+            if (plan == null || HasActivateMemberships(planId))
                 return null;
 
             return _mapper.Map<UpdatePlanViewModel>(plan);
@@ -121,6 +121,33 @@ namespace GymManagementBLL.Services.Classes
                 return false;
             }
 
+        }
+
+        #endregion
+
+        #region DeletePlan
+
+        // Remove somente planos sem qualquer histórico de matrícula.
+        // Não apagar matrículas antigas: elas fazem parte do histórico financeiro do aluno.
+        public bool DeletePlan(int planId)
+        {
+            if (planId <= 0) return false;
+
+            try
+            {
+                var planRepo = _unitOfWork.GetRepository<Plan>();
+                var plan = planRepo.GetById(planId);
+
+                if (plan == null || HasAnyMemberships(planId))
+                    return false;
+
+                planRepo.Delete(plan);
+                return _unitOfWork.SaveChanges() > 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         #endregion
@@ -157,13 +184,14 @@ namespace GymManagementBLL.Services.Classes
 
         private bool HasActivateMemberships(int planId)
         {
-            var activateMemberships = _unitOfWork.GetRepository<Membership>().GetAll(
-                mp => mp.PlanId == planId && mp.EndDate >= BrazilClock.Now).Any();
+            return _unitOfWork.GetRepository<Membership>()
+                .GetAll(mp => mp.PlanId == planId && mp.EndDate >= BrazilClock.Now).Any();
+        }
 
-            if (activateMemberships)
-                return true;
-            else
-                return false;
+        private bool HasAnyMemberships(int planId)
+        {
+            return _unitOfWork.GetRepository<Membership>()
+                .GetAll(mp => mp.PlanId == planId).Any();
         }
 
         #endregion
