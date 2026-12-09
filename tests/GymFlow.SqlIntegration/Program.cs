@@ -144,6 +144,24 @@ try
         if (superseded.Success || !granted.Success || replay.Success || noMembership.Success ||
             db.GymAccessLogs.Count(x => x.MemberId == memberId) != 3)
             throw new Exception("Falha na validação de matrícula, uso único ou auditoria do QR de entrada.");
+
+        // Duas emissões simultâneas devem deixar somente um QR válido para o aluno.
+        var concurrentIssues = await Task.WhenAll(Enumerable.Range(0, 2).Select(async _ =>
+        {
+            await using var concurrentDb = new GymDbContext(options);
+            return await new GymAccessService(concurrentDb).IssueAsync(memberId);
+        }));
+        if (concurrentIssues.Any(x => !x.Success || string.IsNullOrWhiteSpace(x.Token)))
+            throw new Exception("Falha ao emitir QR em requisições concorrentes.");
+        var concurrentValidations = await Task.WhenAll(concurrentIssues.Select(async issue =>
+        {
+            await using var validationDb = new GymDbContext(options);
+            return await new GymAccessService(validationDb).ValidateAsync(issue.Token, "integration-staff");
+        }));
+        if (concurrentValidations.Count(x => x.Success) != 1)
+            throw new Exception("Mais de um QR simultâneo foi aceito para o mesmo aluno.");
+        if (db.GymAccessLogs.Count(x => x.MemberId == memberId) != 5)
+            throw new Exception("A emissão concorrente de QR não registrou todas as tentativas de acesso.");
     }
 
     using (var verify = new GymDbContext(options))
@@ -159,13 +177,13 @@ try
         var accessLogs = verify.GymAccessLogs.AsNoTracking().Where(x => x.MemberId == memberId).ToList();
 
         if (member is null || member.HealthRecord?.BloodType != "O+" ||
-            longCategory is null || longCategory.CategoryName.Length <= 20 || accessToken is null || accessToken.UsedAtUtc is null || accessToken.AccessGranted != true || accessLogs.Count != 3 || !accessLogs.Any(x => x.AccessGranted) || !accessLogs.Any(x => !x.AccessGranted) ||
+            longCategory is null || longCategory.CategoryName.Length <= 20 || accessToken is null || accessToken.UsedAtUtc is null || accessToken.AccessGranted != true || accessLogs.Count != 5 || !accessLogs.Any(x => x.AccessGranted) || !accessLogs.Any(x => !x.AccessGranted) ||
             enrollments.Count != 2 || enrollments[0].Id == enrollments[1].Id || plan is null || !plan.IsActive ||
             workout is null || workout.Exercises.Count != 1)
             throw new Exception("Falha de gravação ou leitura de aluno, saúde, plano, matrícula ou treino.");
 
         Console.WriteLine("SQL Server: migração a partir do esquema anterior preservou a matrícula vencida e aceitou a renovação do mesmo plano.");
-        Console.WriteLine("SQL Server: aluno, ficha de saúde, plano, matrícula, treino e auditoria de acesso gravados e lidos de outra conexão.");
+        Console.WriteLine("SQL Server: aluno, ficha de saúde, plano, matrícula, treino e auditoria de acesso e concorrência de QR validadas em conexões independentes.");
     }
 }
 finally

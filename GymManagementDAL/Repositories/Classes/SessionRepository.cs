@@ -43,7 +43,20 @@ namespace GymManagementDAL.Repositories.Classes
         }
         public int GetCountOfBooksSlots(int sessionId)
         {
-            return _dbContext.Bookings.Where(x => x.SessionId == sessionId).Count();
+            return _dbContext.Bookings.Count(x => x.SessionId == sessionId);
+        }
+
+        public bool HasTrainerConflict(int trainerId, DateTime startDate, DateTime endDate, int? excludingSessionId = null)
+        {
+            var query = _dbContext.Sessions.AsNoTracking().Where(session =>
+                session.TrainerId == trainerId &&
+                session.StartDate < endDate &&
+                startDate < session.EndDate);
+
+            if (excludingSessionId.HasValue)
+                query = query.Where(session => session.Id != excludingSessionId.Value);
+
+            return query.Any();
         }
 
 

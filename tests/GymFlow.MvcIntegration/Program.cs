@@ -340,6 +340,56 @@ try
             throw new Exception($"Cadastro MVC da aula falhou com HTTP {(int)classResponse.StatusCode}.");
         var newClass = await attendanceDb.Sessions.AsNoTracking().SingleAsync(x => x.Description == description);
 
+        // Um mesmo professor não pode conduzir duas aulas em horários sobrepostos.
+        using (var overlappingClass = await client.PostAsync("/Session/Create", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(classToken.Groups[1].Value),
+                ["Description"] = "Aula sobreposta de integração",
+                ["TrainerId"] = instructor.Id.ToString(),
+                ["CategoryId"] = category.Id.ToString(),
+                ["Capacity"] = "5",
+                ["StartDate"] = future.AddMinutes(30).ToString("yyyy-MM-ddTHH:mm"),
+                ["EndDate"] = future.AddMinutes(90).ToString("yyyy-MM-ddTHH:mm")
+            })))
+        {
+            if (overlappingClass.StatusCode != HttpStatusCode.OK ||
+                await attendanceDb.Sessions.AsNoTracking().AnyAsync(x => x.Description == "Aula sobreposta de integração"))
+                throw new Exception("O sistema aceitou duas aulas simultâneas para o mesmo professor.");
+        }
+
+        // A matrícula vence antes da aula futura: o aluno não pode reservar usando apenas a vigência de hoje.
+        var expiringMember = new Member
+        {
+            Name = "Aluno Matrícula Expirando",
+            Email = "expira-" + Guid.NewGuid().ToString("N")[..8] + "@example.com",
+            Phone = "519" + Random.Shared.Next(10000000, 99999999).ToString(),
+            DateOfBirth = new DateOnly(2001, 1, 1),
+            Gender = Gender.Male,
+            Photo = "default-avatar.png",
+            Address = new Address { BuildingNumber = 30, Street = "Rua Teste", City = "Parobe" },
+            HealthRecord = new HealthRecord { Weight = 70m, Height = 1.70m, BloodType = "O+" }
+        };
+        attendanceDb.Members.Add(expiringMember);
+        await attendanceDb.SaveChangesAsync();
+        attendanceDb.Memberships.Add(new Membership
+        {
+            MemberId = expiringMember.Id, PlanId = plan.Id,
+            CreatedAt = brazilTime.AddDays(-1), EndDate = newClass.StartDate.AddMinutes(-1)
+        });
+        await attendanceDb.SaveChangesAsync();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var bookingService = scope.ServiceProvider.GetRequiredService<GymManagementBLL.Services.Interfaces.IBookingService>();
+            var accepted = bookingService.CreateNewBooking(new GymManagementBLL.ViewModels.BookingViewModels.CreateBookingViewModel
+            {
+                MemberId = expiringMember.Id,
+                SessionId = newClass.Id
+            });
+            if (accepted)
+                throw new Exception("O sistema aceitou reserva para aula que ocorre depois do vencimento da matrícula.");
+        }
+
         var testEmail = $"app-{suffix}@example.com";
         var password = "Gf1!" + Guid.NewGuid().ToString("N");
         using (var scope = factory.Services.CreateScope())

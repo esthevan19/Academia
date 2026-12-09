@@ -105,9 +105,16 @@ public sealed class ClassAttendanceService
             .AnyAsync(x => x.MemberId == booking.MemberId && x.CreatedAt <= now && x.EndDate >= now, ct);
         if (!activePlan) return new(false, "Aluno sem matrícula vigente. Procure a recepção.");
 
-        booking.IsAttended = true;
-        booking.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(ct);
+        // Atualização condicional atômica impede duas leituras simultâneas de
+        // registrarem a mesma presença como se fossem duas confirmações válidas.
+        var marked = await _db.Bookings
+            .Where(x => x.MemberId == booking.MemberId && x.SessionId == sessionId && !x.IsAttended)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.IsAttended, true)
+                .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), ct);
+        if (marked != 1)
+            return new(false, "Presença já registrada para este aluno.");
+
         return new(true, "Presença registrada com sucesso.", booking.Member.Name);
     }
 }

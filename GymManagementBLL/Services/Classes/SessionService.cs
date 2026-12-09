@@ -43,6 +43,8 @@ namespace GymManagementBLL.Services.Classes
                 if (!IsTrainerExist(createdSession.TrainerId)) return false;
                 if (!IsOfficialCategory(createdSession.CategoryId)) return false;
                 if (!IsValidDateRange(createdSession.StartDate, createdSession.EndDate)) return false;
+                if (_unitOfWork.SessionRepository.HasTrainerConflict(
+                    createdSession.TrainerId, createdSession.StartDate, createdSession.EndDate)) return false;
 
                 var mappedSession = _mapper.Map<Session>(createdSession);
 
@@ -120,6 +122,8 @@ namespace GymManagementBLL.Services.Classes
                 if (updateSession is null || session is null) return false;
                 if (!IsTrainerExist(updateSession.TrainerId)) return false;
                 if (!IsValidDateRange(updateSession.StartDate, updateSession.EndDate)) return false;
+                if (_unitOfWork.SessionRepository.HasTrainerConflict(
+                    updateSession.TrainerId, updateSession.StartDate, updateSession.EndDate, sessionId)) return false;
                 if (!IsSessionValidToUpdate(session)) return false;
 
 
