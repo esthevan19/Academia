@@ -21,9 +21,9 @@ O aviso antigo de "sem pasta persistente explícita" foi removido: ele era engan
 
 ## Mapeamento de objetos
 
-A dependência AutoMapper 15.1.4 foi removida do projeto e substituída por Mapster 7.4.0, distribuído sob licença MIT. Os mapeamentos utilizados pelos serviços foram migrados para configuração explícita em `MappingProfiles`, compilada durante a inicialização. Não é necessária chave comercial nem variável secreta para o mecanismo de mapeamento.
+A dependência AutoMapper 15.1.4 foi removida do projeto e substituída por Mapster 7.4.0 e posteriormente atualizada para 10.0.14, distribuído sob licença MIT. Os mapeamentos utilizados pelos serviços foram migrados para configuração explícita em `MappingProfiles`, compilada durante a inicialização. Não é necessária chave comercial nem variável secreta para o mecanismo de mapeamento.
 
-A substituição passou na CI da PR #60: build Release, contratos de segurança, cadastro MVC autenticado, teste SQL Server e verificação `dotnet ef migrations has-pending-model-changes`. Não são necessárias chaves/licenças para o mapeamento.
+A migração inicial passou na CI da PR #60 e a atualização para Mapster 10.0.14 passou na PR #73: build Release, contratos de segurança, cadastro MVC autenticado, teste SQL Server e verificação `dotnet ef migrations has-pending-model-changes`. Não são necessárias chaves/licenças para o mapeamento.
 
 ## Publicação
 
@@ -39,4 +39,4 @@ A substituição passou na CI da PR #60: build Release, contratos de segurança,
 
 A suíte `MVC authenticated member create integration` abre e posta um formulário real com antiforgery e persiste em SQL descartável, além de validar o GET e acesso autorizado/negado das páginas dos seis perfis. Os testes em CI **não executam gravação na MonsterASP** nem cobrem um Android físico.
 
-A migração de renovação de matrícula e as migrações subsequentes passaram no teste de integração SQL Server efêmero. A CI também executa `dotnet ef migrations has-pending-model-changes`, sem ignorar o alerta, e confirmou que o modelo corresponde ao snapshot. Isso **não substitui** o teste em uma cópia restaurada do banco hospedado. Mantenha `Database__ApplyMigrations=false` em produção até existir backup restaurável e homologação em staging.
+A migração de renovação de matrícula e as migrações subsequentes passaram no teste de integração SQL Server efêmero. A CI também executa `dotnet ef migrations has-pending-model-changes`, sem ignorar o alerta, e confirmou que o modelo corresponde ao snapshot. O histórico de produção foi visto anteriormente com cinco registros, enquanto o código atual contém oito migrations; executar `scripts/Verificar-Migracoes-GymFlow.sql` para confirmar as três últimas antes da publicação. Isso **não substitui** o teste em uma cópia restaurada do banco hospedado. Mantenha `Database__ApplyMigrations=false` em produção até existir backup restaurável e homologação em staging.
