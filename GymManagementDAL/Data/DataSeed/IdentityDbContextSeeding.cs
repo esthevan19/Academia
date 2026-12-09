@@ -1,40 +1,60 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 
 namespace GymManagementDAL.Data.DataSeed
 {
     /// <summary>
-    /// Registra somente os perfis de acesso necessários ao sistema.
-    /// Contas de usuário e senhas devem ser cadastradas de forma individual e segura.
+    /// Garante que os seis perfis necessários existam sem bloquear threads
+    /// do processo durante a inicialização do aplicativo.
     /// </summary>
     public static class IdentityDbContextSeeding
     {
-        public static bool SeedRoles(RoleManager<IdentityRole> roleManager)
+        public static async Task<bool> SeedRolesAsync(
+            RoleManager<IdentityRole> roleManager,
+            ILogger logger,
+            CancellationToken cancellationToken = default)
         {
+            ArgumentNullException.ThrowIfNull(roleManager);
+            ArgumentNullException.ThrowIfNull(logger);
+
+            var roles = new[] { "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor", "Aluno" };
+
             try
             {
-                var roles = new[] { "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor", "Aluno" };
-
                 foreach (var roleName in roles)
                 {
-                    if (roleManager.RoleExistsAsync(roleName).GetAwaiter().GetResult())
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    if (await roleManager.RoleExistsAsync(roleName))
                         continue;
 
-                    var result = roleManager.CreateAsync(new IdentityRole(roleName))
-                        .GetAwaiter().GetResult();
+                    var result = await roleManager.CreateAsync(new IdentityRole(roleName));
+                    if (result.Succeeded)
+                        continue;
 
-                    if (!result.Succeeded)
-                    {
-                        Console.WriteLine($"Não foi possível configurar o perfil {roleName}.");
-                        return false;
-                    }
+                    // Duas instâncias podem inicializar ao mesmo tempo. Se a outra
+                    // instância criou o mesmo perfil, a operação já está concluída.
+                    if (result.Errors.Any(error => error.Code == "DuplicateRole") &&
+                        await roleManager.RoleExistsAsync(roleName))
+                        continue;
+
+                    var codes = string.Join(", ", result.Errors.Select(error => error.Code));
+                    logger.LogError("Não foi possível criar o perfil {Role}. Códigos: {ErrorCodes}",
+                        roleName, codes);
+                    return false;
                 }
 
                 return true;
             }
-            catch (Exception ex)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                // Não exibir connection strings ou dados de usuários nos logs.
-                Console.WriteLine($"Não foi possível verificar os perfis do GymFlow: {ex.GetType().Name}");
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // Nunca registrar strings de conexão, senhas ou dados de usuários.
+                logger.LogError("Falha ao inicializar perfis do GymFlow. Tipo: {ExceptionType}",
+                    exception.GetType().Name);
                 return false;
             }
         }
