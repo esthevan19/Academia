@@ -1,5 +1,7 @@
 # Revisão de produção: GymFlow / MonsterASP
 
+> Atualizado em 09/12/2026 para refletir a revisão de configuração no branch `fix/production-security-configuration`.
+
 ## Evidências do log fornecido em 20/11/2026
 
 - A aplicação inicia em modo `Production` e responde a consultas reais SQL/Identity.
@@ -17,7 +19,7 @@ Em Windows, os arquivos de chaves serão protegidos por DPAPI no escopo da máqu
 
 ## Aviso AutoMapper
 
-O log mostra que AutoMapper 15.1.4 **não recebeu uma chave de licença**. A versão 15+ usa licença comercial ou licença recíproca com obrigações específicas. **Não foi feito downgrade para 13/14**, pois essas versões têm vulnerabilidade alta publicada. Para uso comercial que exigir licença, configure `AUTOMAPPER_LICENSE_KEY` no painel, conforme sua licença obtida oficialmente; não grave a chave em `appsettings.json` nem no Git. Este aviso, isoladamente, não prova a causa do HTTP 500.
+O log mostra que AutoMapper 15.1.4 **não recebeu uma chave de licença**. A versão 15+ usa licença comercial ou licença recíproca com obrigações específicas. **Não foi feito downgrade para 13/14**, pois essas versões têm vulnerabilidade alta publicada. O código lê `AUTOMAPPER_LICENSE_KEY` diretamente do ambiente e a aplica à configuração do AutoMapper. Para uso comercial, obtenha uma chave válida pelos canais oficiais e cadastre-a como variável/segredo no painel da hospedagem. Não grave a chave em `appsettings.json`, no Git ou em logs. Sem uma chave válida, o aviso continuará; não faça downgrade para versões 13/14, pois há vulnerabilidades conhecidas nessas versões. Este aviso, isoladamente, não prova a causa do HTTP 500.
 
 ## Publicação
 
