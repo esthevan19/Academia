@@ -31,6 +31,10 @@ namespace GymManagementPL
             // antiforgery/cookies. Configure uma pasta PRIVADA, fora do diretório web,
             // persistente entre publicações: DataProtection__KeysDirectory.
             var keyDirectory = builder.Configuration["DataProtection:KeysDirectory"];
+            // Sem override, preserve a autodetecção do ASP.NET Core. Em IIS, o framework
+            // persiste o key ring no Registro HKLM, com ACL para a identidade do worker
+            // process e proteção DPAPI. Só definir KeysDirectory quando o host exigir
+            // explicitamente outro repositório persistente.
             var dataProtection = builder.Services.AddDataProtection()
                 .SetApplicationName("GymFlow");
             if (!string.IsNullOrWhiteSpace(keyDirectory))
@@ -168,9 +172,6 @@ namespace GymManagementPL
             #endregion
 
             var app = builder.Build();
-            if (app.Environment.IsProduction() && string.IsNullOrWhiteSpace(keyDirectory))
-                app.Logger.LogWarning("Chaves de sessão sem pasta persistente explícita. Configure DataProtection__KeysDirectory fora da pasta de publicação.");
-
 
             #region DataSeed
 
@@ -232,7 +233,7 @@ namespace GymManagementPL
                 {
                     application = "GymFlow",
                     status = databaseOk ? "ok" : "unavailable",
-                    revision = "20261209-release-2"
+                    revision = "20261209-release-3"
                 }, statusCode: databaseOk ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
             }).AllowAnonymous();
 

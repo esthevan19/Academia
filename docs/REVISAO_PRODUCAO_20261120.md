@@ -1,21 +1,23 @@
 # Revisão de produção: GymFlow / MonsterASP
 
-> Atualizado em 09/12/2026 para refletir a revisão de configuração no branch `main`.
+> Atualizado em 09/12/2026 após a migração para .NET 10 LTS / EF Core 10.0.16 e a revisão da hospedagem IIS.
 
 ## Evidências do log fornecido em 20/11/2026
 
 - A aplicação inicia em modo `Production` e responde a consultas reais SQL/Identity.
-- O log apresenta **Data Protection com chave efêmera** (não persistente) e um aviso de licença do AutoMapper (dependência posteriormente removida).
+- O log histórico compartilhado apresentou aviso de chave efêmera no ambiente em que foi coletado. Isso não comprova que o ambiente Production sob IIS use armazenamento efêmero; o ASP.NET Core detecta IIS e usa o Registro HKLM com ACL e DPAPI.
 - **Não há uma exceção do GET /Member/Create** no trecho compartilhado. Não é possível atribuir o HTTP 500 apenas a essas mensagens.
 - Alterações neste documento não são uma migração do banco: mantenha `Database__ApplyMigrations=false`.
 
 ## Chaves persistentes para cookies e antiforgery
 
-A configuração `DataProtection__KeysDirectory` agora permite guardar chaves em pasta privada persistente (fora do diretório servido ao público e fora da publicação WebDeploy). Um administrador do painel deve escolher **um caminho absoluto com permissão de escrita para o processo do aplicativo**, por exemplo uma pasta privada administrada pelo provedor. Não copie o exemplo de caminho sem confirmar a existência e ACL.
+A aplicação mantém a autodetecção padrão do ASP.NET Core e define `SetApplicationName("GymFlow")`. **Quando hospedada no IIS, o ASP.NET Core persiste as chaves no Registro HKLM**, em uma chave ACL restrita à identidade do processo do site, e as protege com DPAPI. Portanto, não é necessário inventar ou configurar um caminho de pasta manual na MonsterASP quando o aplicativo está hospedado pelo IIS.
 
-Em Windows, os arquivos de chaves serão protegidos por DPAPI no escopo da máquina. Isso **não substitui as permissões de acesso do diretório**. A pasta precisa ser retida entre publicações, e, se houver mais de um servidor, todas as instâncias devem compartilhar um mecanismo de proteção compatível.
+A variável opcional `DataProtection__KeysDirectory` só deve ser usada se o provedor indicar outro repositório persistente. Nesse caso, o caminho precisa ser absoluto, privado, fora de `wwwroot` e da pasta substituída pelo WebDeploy, com leitura/escrita apenas para a identidade do site. O código protege as chaves com DPAPI no Windows. Em web farm, todas as instâncias precisam compartilhar o mesmo key ring e a mesma configuração de proteção.
 
-**Não publique chaves XML, senhas SQL, tokens ou capturas desse diretório.** Se a pasta ou permissão não for suportada na hospedagem, não configure a variável: a aplicação manterá o mecanismo padrão do ASP.NET Core, que pode ser efêmero. Neste caso, solicite ao suporte da hospedagem um repositório persistente de Data Protection.
+O aviso antigo de "sem pasta persistente explícita" foi removido: ele era enganoso porque ignorava o armazenamento automático no IIS. A evidência definitiva do ambiente hospedado deve vir da configuração IIS/provedor e de testes de cookie após reciclagem do AppPool, não da ausência de uma variável de caminho.
+
+**Nunca publique chaves XML, senhas SQL, tokens ou capturas do armazenamento de chaves.**
 
 ## Mapeamento de objetos
 
@@ -29,7 +31,7 @@ A substituição passou na CI da PR #60: build Release, contratos de segurança,
 2. Confirme `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Database__ApplyMigrations=false`.
 3. Atualize o branch `main` no seu computador e publique `GymManagementPL` com o perfil WebDeploy existente.
 4. Se a publicação for feita pelo ZIP de artefato GitHub Actions, extraia o pacote **interno** para a pasta da aplicação: não envie o ZIP de artefato bruto ao servidor sem extração.
-5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261209-release-2`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
+5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261209-release-3`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
 6. Se o HTTP 500 persistir, use o **código de referência** exibido na página atualizada e verifique o log de erro correspondente. Envie só a exceção sem credenciais nem dados de alunos.
 7. Faça login SuperAdmin, abra Alunos > Cadastrar aluno, faça um teste autorizado, retorne à listagem e verifique a persistência. Só então teste os demais perfis e o APK.
 
