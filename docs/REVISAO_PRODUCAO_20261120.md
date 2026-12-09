@@ -35,4 +35,4 @@ O log mostra que AutoMapper 15.1.4 **não recebeu uma chave de licença**. A ver
 
 A suíte `MVC authenticated member create integration` abre e posta um formulário real com antiforgery e persiste em SQL descartável, além de validar o GET e acesso autorizado/negado das páginas dos seis perfis. Os testes em CI **não executam gravação na MonsterASP** nem cobrem um Android físico.
 
-A migração de renovação de matrícula continua pendente (#35, #38) e **não deve ser aplicada em produção** sem alinhamento das migrações e backup.
+A migração de renovação de matrícula e as migrações subsequentes foram exercitadas no teste local de integração SQL Server informado em 09/12/2026, que confirmou a preservação de matrícula vencida e a renovação do mesmo plano. Isso **não substitui** a verificação `dotnet ef migrations has-pending-model-changes` nem o teste em uma cópia restaurada do banco hospedado. Mantenha `Database__ApplyMigrations=false` em produção até existir backup restaurável e homologação em staging.
