@@ -170,10 +170,10 @@ try
         var editHtml = await editPage.Content.ReadAsStringAsync();
         if (editPage.StatusCode != HttpStatusCode.OK ||
             !editHtml.Contains("name=\\"PlanName\\"", StringComparison.Ordinal) ||
-            Regex.IsMatch(editHtml, @"<input[^>]*name=\\"PlanName\\"[^>]*readonly", RegexOptions.IgnoreCase))
+            Regex.IsMatch(editHtml, @"<input[^>]*name=""PlanName""[^>]*readonly", RegexOptions.IgnoreCase))
             throw new Exception("O campo Nome do plano não está editável na tela MVC.");
-        var editTokenInput = Regex.Match(editHtml, @"<input(?=[^>]*name=\\"__RequestVerificationToken\\")[^>]*>", RegexOptions.IgnoreCase);
-        var editToken = Regex.Match(editTokenInput.Value, @"value=\\"([^\\"]+)\\"", RegexOptions.IgnoreCase);
+        var editTokenInput = Regex.Match(editHtml, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
+        var editToken = Regex.Match(editTokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
         if (!editToken.Success) throw new Exception("Edição do plano sem token antiforgery.");
 
         var renamed = "Plano renomeado " + Guid.NewGuid().ToString("N")[..7];
