@@ -504,7 +504,7 @@ try
 
     using (var editPage = await client.GetAsync($"/WorkoutManagement/Edit/{workoutId}"))
     {
-        var editHtml = await editPage.Content.ReadAsStringAsync();
+        var editHtml = WebUtility.HtmlDecode(await editPage.Content.ReadAsStringAsync());
         if (editPage.StatusCode != HttpStatusCode.OK ||
             !editHtml.Contains("Treino antes da edição") ||
             !editHtml.Contains("Supino"))
