@@ -23,7 +23,7 @@ namespace GymManagementPL
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -222,25 +222,26 @@ namespace GymManagementPL
 
             #region DataSeed
 
-            using var scope = app.Services.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<GymDbContext>();
-            var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-            // Production schema changes require an explicit deployment opt-in.
-            // Back up the SQL Server database before setting Database__ApplyMigrations=true.
-            var applyMigrations = app.Environment.IsDevelopment() ||
-                app.Configuration.GetValue<bool>("Database:ApplyMigrations");
-            if (applyMigrations)
+            using (var scope = app.Services.CreateScope())
             {
-                var pendingMigrations = dbContext.Database.GetPendingMigrations();
-                if (pendingMigrations.Any())
-                    dbContext.Database.Migrate();
-            }
-            // Dados de exemplo (planos/categorias) apenas no desenvolvimento.
-            // Produção mantém os cadastros reais e nunca cria contas com senhas fixas.
-            if (app.Environment.IsDevelopment())
-                GymDataSeeding.SeedData(dbContext);
+                var dbContext = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+                var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-            IdentityDbContextSeeding.SeedRoles(roleManager);
+                // Production schema changes require an explicit deployment opt-in.
+                // Back up the SQL Server database before setting Database__ApplyMigrations=true.
+                var applyMigrations = app.Environment.IsDevelopment() ||
+                    app.Configuration.GetValue<bool>("Database:ApplyMigrations");
+                if (applyMigrations)
+                    await dbContext.Database.MigrateAsync();
+
+                // Dados de exemplo (planos/categorias) apenas no desenvolvimento.
+                // Produção mantém os cadastros reais e nunca cria contas com senhas fixas.
+                if (app.Environment.IsDevelopment())
+                    GymDataSeeding.SeedData(dbContext);
+
+                if (!await IdentityDbContextSeeding.SeedRolesAsync(roleManager, app.Logger))
+                    throw new InvalidOperationException("Não foi possível inicializar os perfis do GymFlow.");
+            }
 
             #endregion
 
