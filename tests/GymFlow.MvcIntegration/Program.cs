@@ -546,7 +546,42 @@ try
             updatedWorkout.Exercises.OrderBy(x => x.SortOrder).First().LoadKg != 40.5m)
             throw new Exception("A edição da ficha ou dos exercícios não foi persistida corretamente.");
     }
-    Console.WriteLine("OK: edição MVC de treino, exercícios, carga decimal e persistência SQL.");
+    int otherWorkoutId;
+    int otherMemberId;
+    using (var otherWorkoutScope = factory.Services.CreateScope())
+    {
+        var workoutDb = otherWorkoutScope.ServiceProvider.GetRequiredService<GymDbContext>();
+        otherMemberId = await workoutDb.Members.AsNoTracking()
+            .Where(x => x.Email.StartsWith("expira-"))
+            .Select(x => x.Id).SingleAsync();
+        var otherWorkout = new Workout
+        {
+            MemberId = otherMemberId,
+            Name = "Ficha de outro aluno",
+            Exercises = new List<WorkoutExercise>
+            {
+                new() { Name = "Remada", Sets = 3, Reps = "10", RestSeconds = 60, SortOrder = 0 }
+            }
+        };
+        workoutDb.Workouts.Add(otherWorkout);
+        await workoutDb.SaveChangesAsync();
+        otherWorkoutId = otherWorkout.Id;
+    }
+
+    using var studentWorkouts = await mobile.GetFromJsonAsync<JsonDocument>("/api/workouts")
+        ?? throw new Exception("API não devolveu os treinos do aluno.");
+    var visibleWorkouts = studentWorkouts.RootElement.GetProperty("workouts").EnumerateArray().ToList();
+    if (!visibleWorkouts.Any(x => x.GetProperty("id").GetInt32() == workoutId) ||
+        visibleWorkouts.Any(x => x.GetProperty("id").GetInt32() == otherWorkoutId))
+        throw new Exception("A API de treinos não filtrou os dados pelo aluno vinculado.");
+    using var crossStudentWorkouts = await mobile.GetFromJsonAsync<JsonDocument>(
+        $"/api/workouts?memberId={otherMemberId}")
+        ?? throw new Exception("API não devolveu a consulta filtrada de treinos.");
+    if (crossStudentWorkouts.RootElement.GetProperty("workouts").GetArrayLength() != 0)
+        throw new Exception("Aluno conseguiu consultar treino de outro cadastro.");
+
+    Console.WriteLine("OK: edição MVC de treino, persistência SQL e isolamento de treinos por aluno.");
+
 
     // Testa também telas reais de todos os perfis, sem alterar produção.
     // Cada caso usa uma identidade simulada somente no test host isolado.
