@@ -33,9 +33,10 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
 
 ## Ordem da atualização
 
-1. Em uma cópia de homologação do banco, execute `Verificar-Migracoes-GymFlow.sql` e confirme que as oito migrations esperadas estão aplicadas e não há migrations desconhecidas.
-2. Se houver pendências, execute `GymFlow-Migrations-Idempotent.sql` somente na cópia restaurada e valide a preservação dos dados.
-3. Confirme que as migrations registradas em `__EFMigrationsHistory` correspondem às migrations esperadas e que os dados antigos continuam presentes.
+1. Em uma cópia restaurada de homologação, execute `Verificar-Migracoes-GymFlow.sql` para identificar migrations pendentes ou desconhecidas.
+2. Se houver pendências conhecidas, execute `GymFlow-Migrations-Idempotent.sql` somente nessa cópia restaurada e valide a preservação dos dados. Se houver migration desconhecida, pare e investigue; não tente removê-la.
+3. Execute novamente `Verificar-Migracoes-GymFlow.sql` e confirme que as oito migrations esperadas estão aplicadas e nenhuma migration desconhecida aparece.
+4. Compare contagens e dados antigos, principalmente matrículas vencidas/renovadas, categorias, treinos e registros de acesso.
 4. Ainda em homologação, execute `2026-12-04-categorias-aulas-ptbr.sql`. Ele usa transação e não remove categorias existentes.
 5. Teste login MVC, cadastro de aluno, criação/consulta de matrícula, renovação do mesmo plano, categorias e aulas.
 6. Só depois de homologar e confirmar backup restaurável, repita a sequência no banco de produção durante a janela de manutenção.
