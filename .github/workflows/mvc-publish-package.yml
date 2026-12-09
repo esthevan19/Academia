@@ -41,9 +41,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
       - name: Install Entity Framework CLI
-        run: dotnet tool install --global dotnet-ef --version 9.0.11
+        run: dotnet tool install --global dotnet-ef --version 10.0.16
       - name: Add .NET tools to PATH
         run: echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Publish MVC/API
