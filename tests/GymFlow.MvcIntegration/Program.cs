@@ -477,6 +477,77 @@ try
     }
     Console.WriteLine("OK: check-in de aula por QR validado com código temporário, antifraude e gravação SQL.");
 
+    // Edição de ficha de treino pela interface MVC, incluindo substituição dos exercícios.
+    int workoutId;
+    using (var workoutScope = factory.Services.CreateScope())
+    {
+        var workoutDb = workoutScope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var workout = new Workout
+        {
+            MemberId = student.Id,
+            Name = "Treino antes da edição",
+            Category = "Musculação",
+            Letter = "A",
+            Exercises = new List<WorkoutExercise>
+            {
+                new() { Name = "Supino", Sets = 3, Reps = "12", LoadKg = 20m, RestSeconds = 60, SortOrder = 0 }
+            }
+        };
+        workoutDb.Workouts.Add(workout);
+        await workoutDb.SaveChangesAsync();
+        workoutId = workout.Id;
+    }
+
+    using (var editPage = await client.GetAsync($"/WorkoutManagement/Edit/{workoutId}"))
+    {
+        var editHtml = await editPage.Content.ReadAsStringAsync();
+        if (editPage.StatusCode != HttpStatusCode.OK ||
+            !editHtml.Contains("Treino antes da edição") ||
+            !editHtml.Contains("Supino"))
+            throw new Exception("A tela de edição da ficha de treino não abriu com os exercícios atuais.");
+
+        var editTokenInput = Regex.Match(editHtml, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
+        var editToken = Regex.Match(editTokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
+        if (!editToken.Success) throw new Exception("Tela de edição de treino sem antiforgery.");
+
+        var editForm = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", WebUtility.HtmlDecode(editToken.Groups[1].Value)),
+            new("id", workoutId.ToString()),
+            new("memberId", student.Id.ToString()),
+            new("name", "Treino atualizado"),
+            new("category", "Força"),
+            new("letter", "B"),
+            new("notes", "Ficha revisada no teste"),
+            new("exerciseName", "Agachamento"),
+            new("sets", "4"),
+            new("reps", "10"),
+            new("loadKg", "40,5"),
+            new("restSeconds", "90"),
+            new("exerciseName", "Leg press"),
+            new("sets", "3"),
+            new("reps", "12"),
+            new("loadKg", "80"),
+            new("restSeconds", "60")
+        };
+        using var editReply = await client.PostAsync("/WorkoutManagement/Edit", new FormUrlEncodedContent(editForm));
+        if (editReply.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception($"POST de edição de treino retornou HTTP {(int)editReply.StatusCode}.");
+    }
+
+    using (var verifyWorkoutScope = factory.Services.CreateScope())
+    {
+        var workoutDb = verifyWorkoutScope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var updatedWorkout = await workoutDb.Workouts.AsNoTracking().Include(x => x.Exercises)
+            .SingleAsync(x => x.Id == workoutId);
+        if (updatedWorkout.Name != "Treino atualizado" || updatedWorkout.Letter != "B" ||
+            updatedWorkout.Exercises.Count != 2 ||
+            updatedWorkout.Exercises.OrderBy(x => x.SortOrder).First().Name != "Agachamento" ||
+            updatedWorkout.Exercises.OrderBy(x => x.SortOrder).First().LoadKg != 40.5m)
+            throw new Exception("A edição da ficha ou dos exercícios não foi persistida corretamente.");
+    }
+    Console.WriteLine("OK: edição MVC de treino, exercícios, carga decimal e persistência SQL.");
+
     // Testa também telas reais de todos os perfis, sem alterar produção.
     // Cada caso usa uma identidade simulada somente no test host isolado.
     var pageChecks = new (string Role, string Path, HttpStatusCode Status)[]
@@ -493,6 +564,7 @@ try
         ("SuperAdmin", "/Trainer/Create", HttpStatusCode.OK),
         ("SuperAdmin", "/Booking/Index", HttpStatusCode.OK),
         ("SuperAdmin", "/WorkoutManagement/Index", HttpStatusCode.OK),
+        ("SuperAdmin", $"/WorkoutManagement/Edit/{workoutId}", HttpStatusCode.OK),
         ("SuperAdmin", "/AdminManagement/Index", HttpStatusCode.OK),
         ("SuperAdmin", "/ClassCheckIn/Index", HttpStatusCode.OK),
         ("SuperAdmin", "/Student/Index", HttpStatusCode.Forbidden),
@@ -508,15 +580,18 @@ try
         ("Recepcionista", "/Trainer/Index", HttpStatusCode.Forbidden),
         ("Recepcionista", "/AdminManagement/Index", HttpStatusCode.Forbidden),
         ("Recepcionista", "/WorkoutManagement/Index", HttpStatusCode.Forbidden),
+        ("Recepcionista", $"/WorkoutManagement/Edit/{workoutId}", HttpStatusCode.Forbidden),
         ("Instrutor", "/Member/Create", HttpStatusCode.Forbidden),
         ("Instrutor", "/Booking/Index", HttpStatusCode.OK),
         ("Instrutor", "/WorkoutManagement/Index", HttpStatusCode.OK),
+        ("Instrutor", $"/WorkoutManagement/Edit/{workoutId}", HttpStatusCode.OK),
         ("Instrutor", "/AdminManagement/Index", HttpStatusCode.Forbidden),
         ("Aluno", "/ClassCheckIn/Index", HttpStatusCode.Forbidden),
         ("Aluno", "/Member/Create", HttpStatusCode.Forbidden),
         ("Aluno", "/Membership/Index", HttpStatusCode.Forbidden),
         ("Aluno", "/AdminManagement/Index", HttpStatusCode.Forbidden),
         ("Aluno", "/WorkoutManagement/Index", HttpStatusCode.Forbidden),
+        ("Aluno", $"/WorkoutManagement/Edit/{workoutId}", HttpStatusCode.Forbidden),
         ("Aluno", "/Home/Index", HttpStatusCode.OK),
         ("Aluno", "/Student/Index", HttpStatusCode.OK),
         ("Aluno", "/StudentBooking/Index", HttpStatusCode.OK),
