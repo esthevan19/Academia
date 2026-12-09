@@ -99,9 +99,9 @@ namespace GymManagementPL
                 options.SupportedCultures = new[] { brazilCulture };
                 options.SupportedUICultures = new[] { brazilCulture };
             });
-            builder.Services.AddDbContext<GymDbContext>(optoins =>
+            builder.Services.AddDbContext<GymDbContext>(options =>
             {
-                optoins.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
             });
             builder.Services.AddScoped<ClassAttendanceService>();
             builder.Services.AddScoped<GymAccessService>();
@@ -140,7 +140,7 @@ namespace GymManagementPL
                 Config.Lockout.MaxFailedAccessAttempts = 5;
                 Config.Lockout.AllowedForNewUsers = true;
             }).AddEntityFrameworkStores<GymDbContext>()
-            .AddDefaultTokenProviders(); ;
+            .AddDefaultTokenProviders();
             builder.Services.ConfigureApplicationCookie(options =>
             {
                 options.Cookie.HttpOnly = true;
