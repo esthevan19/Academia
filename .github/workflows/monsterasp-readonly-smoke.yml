@@ -1,0 +1,23 @@
+name: MonsterASP read-only smoke test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify hosted site without changing data
+        run: bash scripts/smoke-production.sh https://gymflowfit.runasp.net
