@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using Mapster;
 using GymManagementBLL.ViewModels.AdminManamentViewModels;
 using GymManagementBLL.ViewModels.BookingViewModels;
 using GymManagementBLL.ViewModels.MembershipViewModels;
@@ -7,215 +7,153 @@ using GymManagementBLL.ViewModels.PlanViewModels;
 using GymManagementBLL.ViewModels.SessionViewModels;
 using GymManagementBLL.ViewModels.TrainerViewModels;
 using GymManagementDAL.Entities;
-using Microsoft.Extensions.Options;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace GymManagementBLL
+namespace GymManagementBLL;
+
+/// <summary>
+/// Centraliza os mapeamentos da aplicação usando Mapster (licença MIT),
+/// evitando dependência de licença comercial para executar o GymFlow.
+/// </summary>
+public sealed class MappingProfiles : IRegister
 {
-    public class MappingProfiles : Profile
+    public void Register(TypeAdapterConfig config)
     {
+        ConfigureMemberMappings(config);
+        ConfigureTrainerMappings(config);
+        ConfigurePlanMappings(config);
+        ConfigureSessionMappings(config);
+        ConfigureMembershipMappings(config);
+        ConfigureBookingMappings(config);
+        ConfigureAdminMappings(config);
+    }
 
-        public MappingProfiles()
-        {
-            // Add your mapping configurations here
-            ConfigureMemberMappings();
-            ConfigureTrainerMappings();
-            ConfigurePlanMappings();
-            ConfigureSessionMappings();
-            ConfigureMembershipMappings();
-            ConfigureBookingMappings();
-            ConfigureAdminMappings();
-        }
+    private static void ConfigureMemberMappings(TypeAdapterConfig config)
+    {
+        config.NewConfig<Member, MemberViewModel>()
+            .Map(dest => dest.Address,
+                src => $"{src.Address.BuildingNumber} , {src.Address.Street} , {src.Address.City}")
+            .Map(dest => dest.Gender, src => src.Gender.ToString())
+            .Map(dest => dest.DateOfBirth, src => src.DateOfBirth.ToShortDateString());
 
-        private void ConfigureMemberMappings()
-        {
+        config.NewConfig<CreateMemberViewModel, Member>()
+            .Map(dest => dest.Address, src => new Address
+            {
+                City = src.City,
+                Street = src.Street,
+                BuildingNumber = src.BuildingNumber
+            })
+            .Map(dest => dest.HealthRecord, src => src.HealthRecordViewModel);
 
-            // Member -> MemberViewModel mapping
-            CreateMap<Member, MemberViewModel>()
-                .ForMember(dest => dest.Address, options => options.MapFrom(src => $"{src.Address.BuildingNumber} , {src.Address.Street} , {src.Address.City}"))
-                .ForMember(dest => dest.Gender, options => options.MapFrom(src => src.Gender.ToString()))
-                .ForMember(dest => dest.DateOfBirth, options => options.MapFrom(src => src.DateOfBirth.ToShortDateString()));
+        config.NewConfig<HealthRecord, HealthRecordViewModel>();
+        config.NewConfig<HealthRecordViewModel, HealthRecord>();
 
-            // CreateMemberViewModel -> Member mapping
+        config.NewConfig<Member, MemberToUpdateViewModel>()
+            .Map(dest => dest.City, src => src.Address.City)
+            .Map(dest => dest.Street, src => src.Address.Street)
+            .Map(dest => dest.BuildingNumber, src => src.Address.BuildingNumber);
 
-            CreateMap<CreateMemberViewModel, Member>()
-                .ForMember(dest => dest.Address, options => options.MapFrom(src => new Address
-                {
-                    City = src.City,
-                    Street = src.Street,
-                    BuildingNumber = src.BuildingNumber
-                }))
-                .ForMember(dest => dest.HealthRecord, options => options.MapFrom(src => src.HealthRecordViewModel));
+        config.NewConfig<MemberToUpdateViewModel, Member>()
+            .Ignore(dest => dest.Photo)
+            .AfterMapping((src, dest) =>
+            {
+                dest.Address.City = src.City;
+                dest.Address.Street = src.Street;
+                dest.Address.BuildingNumber = src.BuildingNumber;
+                dest.UpdatedAt = DateTime.UtcNow;
+            });
+    }
 
-            // HealthRecord -> HealthRecordViewModel  mapping
+    private static void ConfigureTrainerMappings(TypeAdapterConfig config)
+    {
+        config.NewConfig<Trainer, TrainerViewModel>()
+            .Map(dest => dest.Address,
+                src => $"{src.Address.BuildingNumber} , {src.Address.Street} , {src.Address.City}")
+            .Map(dest => dest.DateOfBirth, src => src.DateOfBirth.ToString());
 
-            CreateMap<HealthRecord, HealthRecordViewModel>().ReverseMap();
+        config.NewConfig<CreateTrainerViewModel, Trainer>()
+            .Map(dest => dest.Address, src => new Address
+            {
+                City = src.City,
+                Street = src.Street,
+                BuildingNumber = src.BuildingNumber
+            });
 
-            // Member -> MemberToUpdateViewModel mapping
+        config.NewConfig<Trainer, TrainerToUpdateViewModel>()
+            .Map(dest => dest.City, src => src.Address.City)
+            .Map(dest => dest.Street, src => src.Address.Street)
+            .Map(dest => dest.BuildingNumber, src => src.Address.BuildingNumber);
 
-            CreateMap<Member, MemberToUpdateViewModel>()
-                .ForMember(dest => dest.City, options => options.MapFrom(src => src.Address.City))
-                .ForMember(dest => dest.Street, options => options.MapFrom(src => src.Address.Street))
-                .ForMember(dest => dest.BuildingNumber, options => options.MapFrom(src => src.Address.BuildingNumber));
+        config.NewConfig<TrainerToUpdateViewModel, Trainer>()
+            .AfterMapping((src, dest) =>
+            {
+                dest.Address.City = src.City;
+                dest.Address.Street = src.Street;
+                dest.Address.BuildingNumber = src.BuildingNumber;
+                dest.UpdatedAt = DateTime.UtcNow;
+            });
+    }
 
-            // MemberToUpdateViewModel -> Member mapping
-            CreateMap<MemberToUpdateViewModel, Member>()
-               .ForMember(dest => dest.Name, options => options.MapFrom(src => src.Name))
-               .ForMember(dest => dest.Photo, options => options.Ignore())
-               .AfterMap((src, dest) => // After mapping, update the nested Address object Not replacing it Or Change The reference
-               {
-                   dest.Address.City = src.City;
-                   dest.Address.Street = src.Street;
-                   dest.Address.BuildingNumber = src.BuildingNumber;
-                   dest.UpdatedAt = DateTime.UtcNow;
-               });
+    private static void ConfigurePlanMappings(TypeAdapterConfig config)
+    {
+        config.NewConfig<Plan, PlanViewModel>();
+        config.NewConfig<Plan, UpdatePlanViewModel>()
+            .Map(dest => dest.PlanName, src => src.Name);
+        config.NewConfig<UpdatePlanViewModel, Plan>()
+            .Map(dest => dest.Name, src => src.PlanName)
+            .Map(dest => dest.UpdatedAt, _ => DateTime.UtcNow);
+    }
 
+    private static void ConfigureSessionMappings(TypeAdapterConfig config)
+    {
+        config.NewConfig<Session, SessionViewModel>()
+            .Map(dest => dest.TrainerName, src => src.SessionTrainer.Name)
+            .Map(dest => dest.CategoryName, src => src.SessionCategory.CategoryName)
+            .Ignore(dest => dest.AvailableSlots);
 
+        config.NewConfig<CreateSessionViewModel, Session>();
+        config.NewConfig<Session, UpdateSessionViewModel>();
+        config.NewConfig<UpdateSessionViewModel, Session>();
 
-        }
+        config.NewConfig<Category, CategorySelectViewModel>()
+            .Map(dest => dest.Name, src => src.CategoryName);
+        config.NewConfig<Trainer, TrainerSelectViewModel>();
+    }
 
-        private void ConfigureTrainerMappings()
-        {
+    private static void ConfigureMembershipMappings(TypeAdapterConfig config)
+    {
+        config.NewConfig<Membership, MembershipViewModel>()
+            .Map(dest => dest.StartDate, src => src.CreatedAt)
+            .Map(dest => dest.PlanName, src => src.Plan.Name)
+            .Map(dest => dest.MemberName, src => src.Member.Name);
 
-            // Trainer -> TrainerViewModel mapping
+        config.NewConfig<Membership, MembershipForMemberViewModel>()
+            .Map(dest => dest.MemberName, src => src.Member.Name)
+            .Map(dest => dest.PlanName, src => src.Plan.Name)
+            .Map(dest => dest.StartDate, src => src.CreatedAt);
 
-            CreateMap<Trainer, TrainerViewModel>()
-                .ForMember(dest => dest.Address, options => options.MapFrom(src => $"{src.Address.BuildingNumber} , {src.Address.Street} , {src.Address.City}"))
-                .ForMember(dest => dest.DateOfBirth, options => options.MapFrom(src => src.DateOfBirth.ToString()));
+        config.NewConfig<CreateMembershipViewModel, Membership>();
+        config.NewConfig<Plan, PlanSelectListViewModel>();
+        config.NewConfig<Member, MemberSelectListViewModel>();
+    }
 
-            // CreateTrainerViewModel -> Trainer mapping
+    private static void ConfigureBookingMappings(TypeAdapterConfig config)
+    {
+        config.NewConfig<Booking, MemberForSessionViewModel>()
+            .Map(dest => dest.MemberName, src => src.Member.Name)
+            .Map(dest => dest.BookingDate, src => src.CreatedAt);
 
-            CreateMap<CreateTrainerViewModel, Trainer>()
-                .ForMember(dest => dest.Address, options => options.MapFrom(src => new Address
-                {
-                    City = src.City,
-                    Street = src.Street,
-                    BuildingNumber = src.BuildingNumber
-                }));
+        config.NewConfig<CreateBookingViewModel, Booking>()
+            .Map(dest => dest.IsAttended, _ => false);
+    }
 
-            // Trainer -> TrainerToUpdateViewModel mapping
-
-            CreateMap<Trainer, TrainerToUpdateViewModel>()
-                .ForMember(dest => dest.City, options => options.MapFrom(src => src.Address.City))
-                .ForMember(dest => dest.Street, options => options.MapFrom(src => src.Address.Street))
-                .ForMember(dest => dest.BuildingNumber, options => options.MapFrom(src => src.Address.BuildingNumber));
-
-            // TrainerToUpdateViewModel -> Trainer mapping
-
-            CreateMap<TrainerToUpdateViewModel, Trainer>()
-               .ForMember(dest => dest.Name, options => options.MapFrom(src => src.Name))
-               .AfterMap((src, dest) => // After mapping, update the nested Address object Not replacing it Or Change The reference
-               {
-                   dest.Address.City = src.City;
-                   dest.Address.Street = src.Street;
-                   dest.Address.BuildingNumber = src.BuildingNumber;
-                   dest.UpdatedAt = DateTime.UtcNow;
-               });
-
-        }
-
-        private void ConfigurePlanMappings()
-        {
-            // Plan -> PlanViewModel mapping
-            CreateMap<Plan, PlanViewModel>();
-
-            // plan -> UpdatePlanViewModel mapping (1)
-
-            CreateMap<Plan, UpdatePlanViewModel>()
-                .ForMember(dest => dest.PlanName, options => options.MapFrom(src => src.Name));
-
-            // UpdatePlanViewModel -> plan
-
-            CreateMap<UpdatePlanViewModel, Plan>()
-                .ForMember(dest => dest.Name, options => options.MapFrom(src => src.PlanName))
-                .ForMember(dest => dest.UpdatedAt, options => options.MapFrom(src => DateTime.UtcNow));
-
-        }
-
-        private void ConfigureSessionMappings()
-        {
-
-            // Session - SessionViewModel
-            CreateMap<Session, SessionViewModel>()
-                .ForMember(dest => dest.TrainerName, options => options.MapFrom(src => src.SessionTrainer.Name))
-                .ForMember(dest => dest.CategoryName, options => options.MapFrom(src => src.SessionCategory.CategoryName))
-                .ForMember(dest => dest.AvailableSlots, options => options.Ignore());
-
-            // CreateSessionViewModel -> Session
-
-            CreateMap<CreateSessionViewModel, Session>();
-
-            // Session -> UpdateSessionViewModel
-            CreateMap<Session, UpdateSessionViewModel>().ReverseMap();
-
-            CreateMap<Category, CategorySelectViewModel>()
-                .ForMember(dest => dest.Name, options => options.MapFrom(src => src.CategoryName));
-            CreateMap<Trainer, TrainerSelectViewModel>();
-
-        }
-
-        private void ConfigureMembershipMappings()
-        {
-
-
-
-            // Membership - MembershipViewModel
-
-            CreateMap<Membership, MembershipViewModel>()
-                .ForMember(dest => dest.StartDate, options => options.MapFrom(src => src.CreatedAt))
-                .ForMember(dest => dest.PlanName, options => options.MapFrom(src => src.Plan.Name))
-                .ForMember(dest => dest.MemberName, options => options.MapFrom(src => src.Member.Name));
-
-            // Membership - MembershipForMemberViewModel
-
-            CreateMap<Membership, MembershipForMemberViewModel>()
-                 .ForMember(dist => dist.MemberName, Option => Option.MapFrom(Src => Src.Member.Name))
-                 .ForMember(dist => dist.PlanName, Option => Option.MapFrom(Src => Src.Plan.Name))
-                 .ForMember(dist => dist.StartDate, Option => Option.MapFrom(X => X.CreatedAt));
-
-            CreateMap<CreateMembershipViewModel, Membership>();
-
-            CreateMap<Plan, PlanSelectListViewModel>();
-            CreateMap<Member, MemberSelectListViewModel>();
-        }
-
-        private void ConfigureBookingMappings()
-        {
-            // Booking - MemberForSessionViewModel
-            CreateMap<Booking, MemberForSessionViewModel>()
-                .ForMember(dest => dest.MemberName, options => options.MapFrom(src => src.Member.Name))
-                .ForMember(dest => dest.BookingDate, options => options.MapFrom(src => src.CreatedAt));
-
-            // CreateBookingViewModel - Booking
-
-            CreateMap<CreateBookingViewModel, Booking>()
-                .ForMember(dest => dest.IsAttended, opt => opt.MapFrom(src => false));
-
-        }
-
-        private void ConfigureAdminMappings()
-        {
-            // ApplicationUser => AdminListViewModel
-            CreateMap<ApplicationUser, AdminListViewModel>();
-
-            // CreateAdminViewModel => ApplicationUser
-            CreateMap<CreateAdminViewModel, ApplicationUser>();
-
-            // EditAdminViewModel => ApplicationUser
-            CreateMap<EditAdminViewModel, ApplicationUser>();
-
-            // ApplicationUser => EditAdminViewModel
-            CreateMap<ApplicationUser, EditAdminViewModel>();
-
-            // ApplicationUser => ManageRolesViewModel (جزئي)
-            CreateMap<ApplicationUser, ManageRolesViewModel>()
-                .ForMember(dest => dest.UserId, opt => opt.MapFrom(src => src.Id))
-                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email));
-        }
-
+    private static void ConfigureAdminMappings(TypeAdapterConfig config)
+    {
+        config.NewConfig<ApplicationUser, AdminListViewModel>();
+        config.NewConfig<CreateAdminViewModel, ApplicationUser>();
+        config.NewConfig<EditAdminViewModel, ApplicationUser>();
+        config.NewConfig<ApplicationUser, EditAdminViewModel>();
+        config.NewConfig<ApplicationUser, ManageRolesViewModel>()
+            .Map(dest => dest.UserId, src => src.Id)
+            .Map(dest => dest.Email, src => src.Email);
     }
 }
