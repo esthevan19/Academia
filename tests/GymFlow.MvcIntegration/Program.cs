@@ -71,6 +71,19 @@ try
     });
 
     using var healthResponse = await client.GetAsync("/api/health");
+    var expectedHeaders = new Dictionary<string, string>
+    {
+        ["X-Content-Type-Options"] = "nosniff",
+        ["X-Frame-Options"] = "SAMEORIGIN",
+        ["Referrer-Policy"] = "strict-origin-when-cross-origin",
+        ["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+    };
+    foreach (var header in expectedHeaders)
+    {
+        if (!healthResponse.Headers.TryGetValues(header.Key, out var values) ||
+            !values.Contains(header.Value))
+            throw new Exception($"Cabeçalho de segurança ausente ou incorreto: {header.Key}.");
+    }
     var health = await healthResponse.Content.ReadAsStringAsync();
     using var healthJson = JsonDocument.Parse(health);
     var healthRoot = healthJson.RootElement;
