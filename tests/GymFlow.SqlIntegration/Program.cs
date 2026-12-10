@@ -73,6 +73,9 @@ try
 
         // Use o mesmo relógio civil do domínio (Brasília), nunca DateTime.Today do runner UTC.
         var nowLocal = GymManagementDAL.Utilities.BrazilClock.Now;
+        var entityCreatedAt = new Member().CreatedAt;
+        if (Math.Abs((entityCreatedAt - nowLocal).TotalSeconds) > 5)
+            throw new Exception("Entidades novas devem usar o relógio civil de Brasília.");
         var oldStart = nowLocal.AddDays(-60);
         var oldEnd = oldStart.AddDays(30);
         db.Database.ExecuteSqlInterpolated($"""
