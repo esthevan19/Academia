@@ -5,7 +5,7 @@
 ## Evidências do log fornecido em 20/11/2026
 
 - A aplicação inicia em modo `Production` e responde a consultas reais SQL/Identity.
-- O log histórico compartilhado apresentou aviso de chave efêmera no ambiente em que foi coletado. Isso não comprova que o ambiente Production sob IIS use armazenamento efêmero; o ASP.NET Core detecta IIS e usa o Registro HKLM com ACL e DPAPI.
+- O log histórico apresentou aviso de chave efêmera. A documentação específica da MonsterASP informa que o armazenamento padrão pode ser efêmero na hospedagem compartilhada; não assumir que o comportamento genérico do IIS (HKLM/DPAPI) se aplica ao plano. A implementação atual usa a pasta privada persistente do provedor e valida um marcador protegido em cada inicialização.
 - **Não há uma exceção do GET /Member/Create** no trecho compartilhado. Não é possível atribuir o HTTP 500 apenas a essas mensagens.
 - Alterações neste documento não são uma migração do banco: mantenha `Database__ApplyMigrations=false`.
 
