@@ -133,6 +133,28 @@ try
     }
     Console.WriteLine("OK: Data Protection persiste chaves e permite descriptografar após reinicialização.");
 
+    // Impede configuração acidental do key ring dentro da raiz pública.
+    var publicRoot = factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootPath;
+    using var invalidKeyDirectoryFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+    {
+        builder.UseEnvironment("Production");
+        builder.UseSetting("DataProtection:KeysDirectory", Path.Combine(publicRoot, "private-keys"));
+    });
+    var rejectedPublicKeyDirectory = false;
+    try
+    {
+        using var ignoredClient = invalidKeyDirectoryFactory.CreateClient();
+    }
+    catch (Exception exception)
+    {
+        while (exception.InnerException is not null) exception = exception.InnerException;
+        rejectedPublicKeyDirectory = exception is InvalidOperationException &&
+            exception.Message.Contains("wwwroot", StringComparison.OrdinalIgnoreCase);
+    }
+    if (!rejectedPublicKeyDirectory)
+        throw new Exception("A aplicação aceitou armazenar chaves Data Protection dentro de wwwroot.");
+    Console.WriteLine("OK: Data Protection rejeita diretório de chaves dentro de wwwroot.");
+
     var tokenInput = Regex.Match(html, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
     var tokenValue = Regex.Match(tokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
     if (!tokenValue.Success) throw new InvalidOperationException("Formulário não possui antiforgery token.");
