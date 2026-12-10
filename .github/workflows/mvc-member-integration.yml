@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, fix/plan-edit-and-delete]
   push:
-    branches: [main]
+    branches: [main, fix/plan-edit-and-delete]
     paths:
       - 'GymManagementPL/**'
       - 'GymManagementBLL/**'
