@@ -45,15 +45,6 @@ void AssertProtectedWithJwt(Type controller)
     assertions++;
 }
 
-void AssertRateLimit(Type controller, string action, string expectedPolicy)
-{
-    var attribute = controller.GetMethods().Single(m => m.Name == action)
-        .GetCustomAttributes<EnableRateLimitingAttribute>(true).SingleOrDefault();
-    if (attribute?.PolicyName != expectedPolicy)
-        throw new Exception($"Rate limit ausente/incorreto: {controller.Name}.{action}.");
-    assertions++;
-}
-
 AssertRole(typeof(MembersApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
 
 void AssertMaxLength(Type model, string propertyName, int expected)
@@ -97,7 +88,7 @@ AssertRole(typeof(TrainersApiController), nameof(TrainersApiController.Delete), 
 AssertRole(typeof(DashboardApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.MyTicket), "Aluno");
 AssertRole(typeof(GymAccessApiController), nameof(GymAccessApiController.MyQr), "Aluno");
-AssertRateLimit(typeof(GymAccessApiController), nameof(GymAccessApiController.MyQr), "access-qr");
+AssertRateLimit(typeof(GymAccessApiController).GetMethod(nameof(GymAccessApiController.MyQr))!, "access-qr");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.ActiveSessions), "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.Confirm), "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor");
 
