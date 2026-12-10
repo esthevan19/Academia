@@ -15,7 +15,7 @@ A documentação específica da MonsterASP (atualizada em 02/11/2026) informa qu
 
 `DataProtection__KeysDirectory` permanece como override opcional para outro diretório absoluto e privado. O startup testa a permissão de escrita e interrompe a inicialização se o AppPool não puder gravar. **Não aplicamos DPAPI** no MonsterASP, seguindo a orientação do provedor: o key ring XML fica na pasta privada isolada do site, sem criptografia em repouso. Nunca publicar esses arquivos ou colocá-los em `wwwroot`.
 
-O teste de integração cria uma chave, abre um provider independente com o mesmo diretório e confirma que o conteúdo protegido continua descriptografável após reinicialização simulada. Após a primeira publicação com o novo repositório, os usuários podem precisar entrar novamente porque cookies antigos foram protegidos com outro key ring.
+O startup cria/abre o key ring e valida proteção/desproteção antes de aceitar tráfego. `/api/health` reporta `dataProtectionKeysPersisted: true` sem revelar caminho ou conteúdo. O teste de integração também abre um provider independente com o mesmo diretório e confirma leitura após reinicialização simulada. Após a primeira publicação com o novo repositório, os usuários podem precisar entrar novamente porque cookies antigos foram protegidos com outro key ring.
 
 **Nunca publique chaves XML, senhas SQL, tokens ou capturas do armazenamento de chaves.**
 
