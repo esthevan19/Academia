@@ -1,6 +1,6 @@
 # Revisão de produção: GymFlow / MonsterASP
 
-> Atualizado em 09/12/2026 após o hardening de uploads, cookies, cabeçalhos HTTP, política de privacidade e edição de treinos.
+> Atualizado em 10/12/2026 após o hardening de uploads, cookies, cabeçalhos HTTP, política de privacidade e edição de treinos.
 
 ## Evidências do log fornecido em 20/11/2026
 
