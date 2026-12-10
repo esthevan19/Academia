@@ -16,14 +16,9 @@ namespace GymManagementDAL.Entities
         {
             get
             {
-                if (EndDate >= GymManagementDAL.Utilities.BrazilClock.Now)
-                {
-                    return "Active";
-                }
-                else
-                {
-                    return "Expired";
-                }
+                var now = GymManagementDAL.Utilities.BrazilClock.Now;
+                if (CreatedAt > now) return "Scheduled";
+                return EndDate >= now ? "Active" : "Expired";
             }
         }
 
