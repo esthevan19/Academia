@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/gymflow-mobile-api
+      - fix/plan-edit-and-delete
   pull_request:
     branches:
       - main
