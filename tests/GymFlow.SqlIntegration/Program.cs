@@ -131,6 +131,11 @@ try
         });
         db.SaveChanges();
 
+        var activeMembership = db.Memberships.Local.Single(x =>
+            x.MemberId == memberId && x.PlanId == planId && x.CreatedAt == nowLocal);
+        if (activeMembership.Status != "Active")
+            throw new Exception("Status da matrícula ativa divergiu do relógio de Brasília.");
+
         // Exercita o fluxo real de entrada: QR anterior invalidado, QR atual aceito uma vez e replay negado.
         var accessService = new GymAccessService(db);
         var firstQr = accessService.IssueAsync(memberId).GetAwaiter().GetResult();
