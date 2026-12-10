@@ -16,7 +16,7 @@ namespace GymManagementDAL.Entities
         {
             get
             {
-                if (EndDate >= DateTime.Now)
+                if (EndDate >= GymManagementDAL.Utilities.BrazilClock.Now)
                 {
                     return "Active";
                 }
