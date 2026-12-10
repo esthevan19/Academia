@@ -60,6 +60,7 @@ AssertRole(typeof(TrainersApiController), nameof(TrainersApiController.Update), 
 AssertRole(typeof(TrainersApiController), nameof(TrainersApiController.Delete), "SuperAdmin", "Admin", "Gerente");
 AssertRole(typeof(DashboardApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.MyTicket), "Aluno");
+AssertRole(typeof(GymAccessApiController), nameof(GymAccessApiController.MyQr), "Aluno");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.ActiveSessions), "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.Confirm), "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor");
 
@@ -67,6 +68,7 @@ foreach (var controller in new[] {
     typeof(MembersApiController), typeof(MembershipsApiController),
     typeof(PlansApiController), typeof(AdminsApiController),
     typeof(MyAccountApiController), typeof(CheckInController),
+    typeof(GymAccessApiController), typeof(ClassCheckInApiController),
     typeof(BookingsApiController), typeof(WorkoutsController),
     typeof(SessionsApiController)
 }) AssertProtectedWithJwt(controller);
