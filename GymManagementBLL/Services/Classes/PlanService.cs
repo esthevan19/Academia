@@ -95,7 +95,7 @@ namespace GymManagementBLL.Services.Classes
         {
             var plan = _unitOfWork.GetRepository<Plan>().GetById(planId);
             // Sem snapshots em Membership, bloquear alterações retroativas após a primeira matrícula.
-            if (plan == null || HasAnyMemberships(planId)
+            if (plan == null || HasAnyMemberships(planId))
                 return null;
 
             return _mapper.Map<UpdatePlanViewModel>(plan);
