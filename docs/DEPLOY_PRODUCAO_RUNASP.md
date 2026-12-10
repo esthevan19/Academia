@@ -42,7 +42,7 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
 6. Só depois de homologar e confirmar backup restaurável, repita a sequência no banco de produção durante a janela de manutenção.
 7. Publique o conteúdo de `GymFlow-MVC-MonsterASP.zip` no diretório da aplicação e reinicie o site pelo painel da hospedagem.
 8. Mantenha `Database__ApplyMigrations=false`. Não habilite migrations automáticas em produção.
-9. No GitHub, execute manualmente o workflow **MonsterASP read-only smoke test** depois de publicar a versão correspondente. O health check deve informar `revision: 20261210-release-7`; o smoke também alerta se `/Home/Privacy` ainda não estiver disponível. Ele não altera dados e confirma as páginas públicas e o bloqueio das rotas privadas sem token.
+9. No GitHub, execute manualmente o workflow **MonsterASP read-only smoke test** depois de publicar a versão correspondente. O health check deve informar `revision: 20261210-release-8`; o smoke também alerta se `/Home/Privacy` ainda não estiver disponível. Ele não altera dados e confirma as páginas públicas e o bloqueio das rotas privadas sem token.
 10. Faça os testes pós-publicação abaixo antes de reabrir o sistema.
 
 **Não execute os dois scripts às cegas.** O script EF é idempotente em relação ao histórico EF, mas isso não corrige um banco cujo histórico foi alterado manualmente ou que recebeu mudanças fora das migrations. A idempotência também não substitui backup nem homologação.
