@@ -134,7 +134,8 @@ try
     Console.WriteLine("OK: Data Protection persiste chaves e permite descriptografar após reinicialização.");
 
     // Impede configuração acidental do key ring dentro da raiz pública.
-    var publicRoot = factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootPath;
+    var webEnvironment = factory.Services.GetRequiredService<IWebHostEnvironment>();
+    var publicRoot = webEnvironment.WebRootPath ?? Path.Combine(webEnvironment.ContentRootPath, "wwwroot");
     using var invalidKeyDirectoryFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
     {
         builder.UseEnvironment("Production");
