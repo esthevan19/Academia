@@ -71,7 +71,12 @@ try
         if (memberId <= 0 || planId <= 0)
             throw new Exception("IDs de aluno/plano não foram persistidos.");
 
-        var oldStart = DateTime.Today.AddDays(-60);
+        // Use o mesmo relógio civil do domínio (Brasília), nunca DateTime.Today do runner UTC.
+        var nowLocal = GymManagementDAL.Utilities.BrazilClock.Now;
+        var entityCreatedAt = new Member().CreatedAt;
+        if (Math.Abs((entityCreatedAt - nowLocal).TotalSeconds) > 5)
+            throw new Exception("Entidades novas devem usar o relógio civil de Brasília.");
+        var oldStart = nowLocal.AddDays(-60);
         var oldEnd = oldStart.AddDays(30);
         db.Database.ExecuteSqlInterpolated($"""
             INSERT INTO Memberships (MemberId, PlanId, StartDate, EndDate)
@@ -104,8 +109,8 @@ try
         {
             MemberId = memberId,
             PlanId = planId,
-            CreatedAt = DateTime.Today,
-            EndDate = DateTime.Today.AddDays(30)
+            CreatedAt = nowLocal,
+            EndDate = nowLocal.AddDays(30)
         });
         // Confirma que a migration permite as categorias oficiais com mais de 20 caracteres.
         db.Categories.Add(new Category { CategoryName = "Treinamento funcional" });
@@ -113,7 +118,7 @@ try
         {
             MemberId = memberId,
             TokenHash = new string('A', 64),
-            CreatedAt = DateTime.Now,
+            CreatedAt = nowLocal,
             ExpiresAtUtc = DateTime.UtcNow.AddMinutes(1)
         });
         db.Workouts.Add(new Workout
@@ -128,6 +133,13 @@ try
             }
         });
         db.SaveChanges();
+
+        var activeMembership = db.Memberships.Local.Single(x =>
+            x.MemberId == memberId && x.PlanId == planId && x.CreatedAt == nowLocal);
+        if (activeMembership.Status != "Active" ||
+            new Membership { CreatedAt = nowLocal.AddDays(2), EndDate = nowLocal.AddDays(32) }.Status != "Scheduled" ||
+            new Membership { CreatedAt = nowLocal.AddDays(-60), EndDate = nowLocal.AddDays(-30) }.Status != "Expired")
+            throw new Exception("Status de matrícula ativa/agendada/vencida divergiu do relógio de Brasília.");
 
         // Exercita o fluxo real de entrada: QR anterior invalidado, QR atual aceito uma vez e replay negado.
         var accessService = new GymAccessService(db);

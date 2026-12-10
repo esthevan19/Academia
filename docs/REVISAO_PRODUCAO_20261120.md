@@ -1,6 +1,6 @@
 # Revisão de produção: GymFlow / MonsterASP
 
-> Atualizado em 09/12/2026 após a migração para .NET 10 LTS / EF Core 10.0.16 e a revisão da hospedagem IIS.
+> Atualizado em 09/12/2026 após o hardening de uploads, cookies, cabeçalhos HTTP, política de privacidade e edição de treinos.
 
 ## Evidências do log fornecido em 20/11/2026
 
@@ -31,7 +31,7 @@ A migração inicial passou na CI da PR #60 e a atualização para Mapster 10.0.
 2. Confirme `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Database__ApplyMigrations=false`.
 3. Atualize o branch `main` no seu computador e publique `GymManagementPL` com o perfil WebDeploy existente.
 4. Se a publicação for feita pelo ZIP de artefato GitHub Actions, extraia o pacote **interno** para a pasta da aplicação: não envie o ZIP de artefato bruto ao servidor sem extração.
-5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261209-release-3`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
+5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261209-release-4`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
 6. Se o HTTP 500 persistir, use o **código de referência** exibido na página atualizada e verifique o log de erro correspondente. Envie só a exceção sem credenciais nem dados de alunos.
 7. Faça login SuperAdmin, abra Alunos > Cadastrar aluno, faça um teste autorizado, retorne à listagem e verifique a persistência. Só então teste os demais perfis e o APK.
 

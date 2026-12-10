@@ -25,6 +25,26 @@ check() {
 
 check '/Account/Login' 200
 check '/api/health' 200
+
+# Diagnóstico não bloqueante: informa se o código novo já chegou à hospedagem.
+if health_json="$(curl --silent --show-error --location --connect-timeout 8 --max-time 15 \
+    --header 'Accept: application/json' "${BASE_URL}/api/health")"; then
+  revision="$(printf '%s' "$health_json" | jq -r '.revision // "desconhecida"' 2>/dev/null || echo "desconhecida")"
+  echo "Revisão atualmente publicada: $revision"
+  if [[ "$revision" != "20261209-release-4" ]]; then
+    echo "AVISO: hospedagem ainda não está na revisão 20261209-release-4; publique o pacote após validar o schema."
+  fi
+else
+  echo "AVISO: não foi possível ler o marcador de revisão do health check."
+fi
+
+privacy_status="$(curl --silent --show-error --location --connect-timeout 8 --max-time 15 \
+  --output /dev/null --write-out '%{http_code}' "${BASE_URL}/Home/Privacy" || true)"
+if [[ "$privacy_status" == "200" ]]; then
+  echo "OK: /Home/Privacy respondeu HTTP 200."
+else
+  echo "AVISO: /Home/Privacy respondeu $privacy_status; confirme a publicação da revisão atual."
+fi
 check '/api/members' 401
 check '/api/plans' 401
 check '/api/sessions' 401

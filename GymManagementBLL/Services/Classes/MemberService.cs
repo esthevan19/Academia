@@ -83,8 +83,10 @@ namespace GymManagementBLL.Services.Classes
 
             var mappedMember = _mapper.Map<MemberViewModel>(member);
 
+            var now = BrazilClock.Now;
             var ActiveMembership = _unitOfWork.GetRepository<Membership>()
-                .GetAll(m => m.MemberId == id && m.EndDate >= BrazilClock.Now).FirstOrDefault();
+                .GetAll(m => m.MemberId == id && m.CreatedAt <= now && m.EndDate >= now)
+                .OrderByDescending(m => m.EndDate).FirstOrDefault();
 
             if (ActiveMembership is not null)
             {

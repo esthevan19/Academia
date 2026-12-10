@@ -67,6 +67,75 @@ public class WorkoutManagementController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var workout = await _db.Workouts.AsNoTracking()
+            .Include(x => x.Member)
+            .Include(x => x.Exercises)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (workout is null) return NotFound();
+
+        ViewBag.Members = await _db.Members.AsNoTracking()
+            .OrderBy(x => x.Name).ToListAsync();
+        return View(workout);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, int memberId, string name, string? category,
+        string? letter, string? notes, List<string> exerciseName, List<int> sets,
+        List<string> reps, List<string> loadKg, List<int> restSeconds)
+    {
+        var workout = await _db.Workouts.Include(x => x.Exercises)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (workout is null) return NotFound();
+
+        if (memberId <= 0 || string.IsNullOrWhiteSpace(name) || name.Length > 150 ||
+            category?.Length > 80 || letter?.Length > 10 || notes?.Length > 1000 ||
+            exerciseName is null || exerciseName.Count is < 1 or > 40 ||
+            sets is null || reps is null || loadKg is null || restSeconds is null ||
+            sets.Count != exerciseName.Count || reps.Count != exerciseName.Count ||
+            loadKg.Count != exerciseName.Count || restSeconds.Count != exerciseName.Count ||
+            !await _db.Members.AnyAsync(x => x.Id == memberId))
+        {
+            TempData["WorkoutError"] = "Confira os dados do treino, os exercícios e o aluno selecionado.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var updatedExercises = new List<WorkoutExercise>();
+        for (var i = 0; i < exerciseName.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(exerciseName[i]) || exerciseName[i].Length > 150 ||
+                string.IsNullOrWhiteSpace(reps[i]) || reps[i].Length > 50 ||
+                sets[i] is < 1 or > 30 || restSeconds[i] is < 0 or > 3600 ||
+                !TryParseLoad(loadKg[i], out var parsedLoad))
+            {
+                TempData["WorkoutError"] = "Confira as séries, repetições, cargas e descansos.";
+                return RedirectToAction(nameof(Edit), new { id });
+            }
+
+            updatedExercises.Add(new WorkoutExercise
+            {
+                Name = exerciseName[i].Trim(), Sets = sets[i], Reps = reps[i].Trim(),
+                LoadKg = parsedLoad, RestSeconds = restSeconds[i], SortOrder = i
+            });
+        }
+
+        _db.WorkoutExercises.RemoveRange(workout.Exercises);
+        workout.MemberId = memberId;
+        workout.Name = name.Trim();
+        workout.Category = string.IsNullOrWhiteSpace(category) ? "Musculação" : category.Trim();
+        workout.Letter = string.IsNullOrWhiteSpace(letter) ? "A" : letter.Trim();
+        workout.Notes = notes?.Trim();
+        workout.UpdatedAt = DateTime.UtcNow;
+        workout.Exercises = updatedExercises;
+
+        await _db.SaveChangesAsync();
+        TempData["WorkoutSuccess"] = "Treino atualizado com sucesso.";
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
