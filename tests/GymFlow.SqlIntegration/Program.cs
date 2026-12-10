@@ -118,7 +118,7 @@ try
         {
             MemberId = memberId,
             TokenHash = new string('A', 64),
-            CreatedAt = DateTime.Now,
+            CreatedAt = nowLocal,
             ExpiresAtUtc = DateTime.UtcNow.AddMinutes(1)
         });
         db.Workouts.Add(new Workout
