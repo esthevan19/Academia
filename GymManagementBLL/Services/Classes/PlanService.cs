@@ -164,8 +164,9 @@ namespace GymManagementBLL.Services.Classes
 
                 var planRepo = _unitOfWork.GetRepository<Plan>();
                 var plan = planRepo.GetById(planId);
-                if (plan == null || HasActivateMemberships(planId)) return false;
+                if (plan == null) return false;
 
+                // Desativar impede novas vendas, mas não interrompe matrículas já pagas.
                 plan.IsActive = !plan.IsActive;
 
                 planRepo.Update(plan);
@@ -183,12 +184,6 @@ namespace GymManagementBLL.Services.Classes
         #endregion
 
         #region Helper Method
-
-        private bool HasActivateMemberships(int planId)
-        {
-            return _unitOfWork.GetRepository<Membership>()
-                .GetAll(mp => mp.PlanId == planId && mp.EndDate >= BrazilClock.Now).Any();
-        }
 
         private bool HasAnyMemberships(int planId)
         {
