@@ -326,7 +326,13 @@ try
         var preservedPlan = await planLookup.Plans.AsNoTracking().SingleAsync(x => x.Id == editablePlan.Id);
         if (preservedPlan.Name != historicalRename || preservedPlan.DurationDays != 60 || preservedPlan.Price != 199.90m)
             throw new Exception("A edição do plano com matrícula vinculada não foi persistida.");
-        
+
+        using var membershipListAfterRename = await client.GetAsync("/Membership/Index");
+        var membershipListHtmlAfterRename = await membershipListAfterRename.Content.ReadAsStringAsync();
+        if (membershipListAfterRename.StatusCode != HttpStatusCode.OK ||
+            !membershipListHtmlAfterRename.Contains(historicalRename, StringComparison.Ordinal))
+            throw new Exception("A listagem de matrículas não exibiu o nome atualizado do plano.");
+
         using var deleteReply = await client.PostAsync($"/Plan/Delete/{editablePlan.Id}",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
