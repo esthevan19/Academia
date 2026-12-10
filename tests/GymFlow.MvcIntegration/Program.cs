@@ -768,6 +768,44 @@ try
 
     Console.WriteLine("OK: edição MVC de treino, persistência SQL e isolamento de treinos por aluno.");
 
+    // Cancelar deve preservar a linha histórica e aparecer como Cancelada, não como Vencida.
+    using (var membershipPage = await client.GetAsync("/Membership/Index"))
+    {
+        var membershipHtml = await membershipPage.Content.ReadAsStringAsync();
+        if (membershipPage.StatusCode != HttpStatusCode.OK)
+            throw new Exception("Tela de matrículas não abriu para teste de cancelamento.");
+        var tokenInput = Regex.Match(membershipHtml,
+            @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
+        var token = Regex.Match(tokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
+        if (!token.Success) throw new Exception("Tela de matrículas sem antiforgery para cancelamento.");
+        using var memberLookup = new GymDbContext(options);
+        var memberIdToCancel = await memberLookup.Members.AsNoTracking()
+            .Where(x => x.Email == formData["Email"]).Select(x => x.Id).SingleAsync();
+        using var cancelReply = await client.PostAsync("/Membership/Cancel", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value),
+                ["id"] = memberIdToCancel.ToString()
+            }));
+        if (cancelReply.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception($"Cancelamento de matrícula falhou com HTTP {(int)cancelReply.StatusCode}.");
+    }
+    using (var verifyCancellation = new GymDbContext(options))
+    {
+        var cancelledMembership = await verifyCancellation.Memberships.AsNoTracking()
+            .Where(x => x.Member.Email == formData["Email"])
+            .OrderByDescending(x => x.CreatedAt).FirstAsync();
+        if (!cancelledMembership.UpdatedAt.HasValue || cancelledMembership.EndDate >= BrazilClock.Now)
+            throw new Exception("Cancelamento não encerrou a matrícula preservando o histórico.");
+    }
+    using (var cancelledPage = await client.GetAsync("/Membership/Index"))
+    {
+        var html = await cancelledPage.Content.ReadAsStringAsync();
+        if (!html.Contains("Cancelada", StringComparison.Ordinal) ||
+            !html.Contains("cancelada(s)", StringComparison.Ordinal))
+            throw new Exception("Resumo de matrículas não separou canceladas de vencidas.");
+    }
+    Console.WriteLine("OK: cancelamento encerra vigência, preserva histórico e separa canceladas de vencidas.");
 
     // Testa também telas reais de todos os perfis, sem alterar produção.
     // Cada caso usa uma identidade simulada somente no test host isolado.
