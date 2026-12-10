@@ -16,16 +16,19 @@ namespace GymManagementBLL.ViewModels.AdminManamentViewModels
         public string Email { get; set; } = null!;
 
         [Required(ErrorMessage = "Informe o nome de usuário.")]
+        [StringLength(50, MinimumLength = 3, ErrorMessage = "O nome de usuário deve ter entre 3 e 50 caracteres.")]
         [Display(Name = "Nome de usuário")]
         
         public string UserName { get; set; } = null!;
 
         [Required(ErrorMessage = "Informe o primeiro nome.")]
+        [StringLength(50, MinimumLength = 1, ErrorMessage = "O nome deve ter no máximo 50 caracteres.")]
         [Display(Name = "Nome")]
         
         public string FirstName { get; set; } = null!;
 
         [Required(ErrorMessage = "Informe o sobrenome.")]
+        [StringLength(50, MinimumLength = 1, ErrorMessage = "O sobrenome deve ter no máximo 50 caracteres.")]
         [Display(Name = "Sobrenome")]
         
         public string LastName { get; set; } = null!;
