@@ -80,17 +80,20 @@ namespace GymManagementBLL.Services.Classes
             try
             {
                 // Cancelar encerra a vigência sem apagar o histórico financeiro do aluno.
+                // Serializable evita que duas requisições cancelem a mesma matrícula em paralelo.
+                using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
                 var now = BrazilClock.Now;
-                var repo = _unitOfWork.MembershipRepository;
-                var membership = repo.GetAll(x => x.MemberId == id &&
-                    x.EndDate >= now)
-                    .OrderByDescending(x => x.EndDate).FirstOrDefault();
+                var membership = _db.Memberships
+                    .Where(x => x.MemberId == id && x.EndDate >= now)
+                    .OrderByDescending(x => x.EndDate)
+                    .FirstOrDefault();
                 if (membership is null) return false;
 
                 membership.EndDate = now.AddTicks(-1);
                 membership.UpdatedAt = DateTime.UtcNow;
-                repo.Update(membership);
-                return _unitOfWork.SaveChanges() > 0;
+                if (_db.SaveChanges() <= 0) return false;
+                transaction.Commit();
+                return true;
             }
             catch
             {
