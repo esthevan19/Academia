@@ -92,6 +92,9 @@ try
     var healthRoot = healthJson.RootElement;
     var hasRevision = healthRoot.TryGetProperty("revision", out var revision) &&
                       !string.IsNullOrWhiteSpace(revision.GetString());
+    if (!healthRoot.TryGetProperty("dataProtectionKeysPersisted", out var keysPersisted) ||
+        !keysPersisted.GetBoolean())
+        throw new Exception("Health check não confirmou persistência das chaves Data Protection no ambiente Production.");
     if (healthResponse.StatusCode != HttpStatusCode.OK ||
         !healthRoot.TryGetProperty("application", out var application) ||
         application.GetString() != "GymFlow" ||
@@ -588,6 +591,18 @@ try
                 x.MemberId == studentId && x.UsedAtUtc == null && x.ExpiresAtUtc > DateTime.UtcNow))
             throw new Exception("Token de entrada não foi persistido como hash no banco.");
         Console.WriteLine("OK: app recebe QR de entrada PNG, token temporário e persistência segura no SQL.");
+
+        // Cinco emissões por minuto por usuário; a sexta deve ser bloqueada com HTTP 429.
+        for (var requestNumber = 2; requestNumber <= 5; requestNumber++)
+        {
+            using var repeatedQr = await mobile.PostAsync("/api/access/mine/qr", content: null);
+            if (repeatedQr.StatusCode != HttpStatusCode.OK)
+                throw new Exception($"Emissão QR {requestNumber} foi bloqueada antes do limite.");
+        }
+        using var throttledQr = await mobile.PostAsync("/api/access/mine/qr", content: null);
+        if (throttledQr.StatusCode != HttpStatusCode.TooManyRequests)
+            throw new Exception($"Limite de emissão QR não aplicado: HTTP {(int)throttledQr.StatusCode}.");
+        Console.WriteLine("OK: emissão abusiva de QR limitada a cinco por minuto por conta.");
 
         using var classes = await mobile.GetFromJsonAsync<JsonDocument>("/api/sessions")
             ?? throw new Exception("A API não devolveu as aulas.");

@@ -88,6 +88,7 @@ AssertRole(typeof(TrainersApiController), nameof(TrainersApiController.Delete), 
 AssertRole(typeof(DashboardApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.MyTicket), "Aluno");
 AssertRole(typeof(GymAccessApiController), nameof(GymAccessApiController.MyQr), "Aluno");
+AssertRateLimit(typeof(GymAccessApiController).GetMethod(nameof(GymAccessApiController.MyQr))!, "access-qr");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.ActiveSessions), "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor");
 AssertRole(typeof(ClassCheckInApiController), nameof(ClassCheckInApiController.Confirm), "SuperAdmin", "Admin", "Gerente", "Recepcionista", "Instrutor");
 

@@ -4,6 +4,7 @@ using GymManagementPL.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
 
@@ -20,6 +21,7 @@ public sealed class GymAccessApiController : ControllerBase
 
     [HttpPost("mine/qr")]
     [Authorize(Roles = "Aluno")]
+    [EnableRateLimiting("access-qr")]
     public async Task<IActionResult> MyQr(CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";

@@ -98,6 +98,21 @@ namespace GymManagementPL
                             QueueLimit = 0,
                             AutoReplenishment = true
                         }));
+
+                // Evita emissão abusiva de QR, que invalida o código anterior do mesmo aluno.
+                // O middleware roda após autenticação para particionar por usuário, não só por IP.
+                options.AddPolicy("access-qr", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                            ?? context.Connection.RemoteIpAddress?.ToString()
+                            ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        }));
             });
 
             builder.Services.AddControllersWithViews();
@@ -251,6 +266,15 @@ namespace GymManagementPL
 
             var app = builder.Build();
 
+            // Gera/abre o key ring antes de aceitar tráfego. Isso detecta no startup
+            // falhas de escrita/leitura na pasta privada persistente do provedor.
+            var startupProtector = app.Services.GetRequiredService<IDataProtectionProvider>()
+                .CreateProtector("GymFlow.StartupProbe");
+            var startupProbe = Guid.NewGuid().ToString("N");
+            var protectedProbe = startupProtector.Protect(startupProbe);
+            if (startupProtector.Unprotect(protectedProbe) != startupProbe)
+                throw new InvalidOperationException("O key ring de Data Protection não passou no teste de leitura.");
+
             #region DataSeed
 
             using (var scope = app.Services.CreateScope())
@@ -305,10 +329,9 @@ namespace GymManagementPL
             app.UseHttpsRedirection();
             app.UseStaticFiles();
             app.UseRouting();
-            app.UseRateLimiter();
-
             app.UseAuthentication();
-
+            // Executar após autenticação para que limites por usuário usem o ID do JWT.
+            app.UseRateLimiter();
             app.UseAuthorization();
 
             // Diagnóstico público limitado: nenhum dado do banco, chave ou conta é exposto.
@@ -324,12 +347,20 @@ namespace GymManagementPL
                 {
                     databaseOk = false;
                 }
+
+                bool? dataProtectionKeysPersisted = app.Environment.IsProduction()
+                    ? !string.IsNullOrWhiteSpace(keyDirectory) &&
+                      Directory.Exists(keyDirectory) &&
+                      Directory.EnumerateFiles(keyDirectory, "key-*.xml").Any()
+                    : null;
+                var operational = databaseOk && dataProtectionKeysPersisted != false;
                 return Results.Json(new
                 {
                     application = "GymFlow",
-                    status = databaseOk ? "ok" : "unavailable",
-                    revision = "20261209-release-5"
-                }, statusCode: databaseOk ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+                    status = operational ? "ok" : "unavailable",
+                    revision = "20261210-release-6",
+                    dataProtectionKeysPersisted
+                }, statusCode: operational ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
             }).AllowAnonymous();
 
             app.MapStaticAssets();

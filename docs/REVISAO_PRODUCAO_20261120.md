@@ -15,7 +15,7 @@ A documentação específica da MonsterASP (atualizada em 02/11/2026) informa qu
 
 `DataProtection__KeysDirectory` permanece como override opcional para outro diretório absoluto e privado. O startup testa a permissão de escrita e interrompe a inicialização se o AppPool não puder gravar. **Não aplicamos DPAPI** no MonsterASP, seguindo a orientação do provedor: o key ring XML fica na pasta privada isolada do site, sem criptografia em repouso. Nunca publicar esses arquivos ou colocá-los em `wwwroot`.
 
-O teste de integração cria uma chave, abre um provider independente com o mesmo diretório e confirma que o conteúdo protegido continua descriptografável após reinicialização simulada. Após a primeira publicação com o novo repositório, os usuários podem precisar entrar novamente porque cookies antigos foram protegidos com outro key ring.
+O startup cria/abre o key ring e valida proteção/desproteção antes de aceitar tráfego. `/api/health` reporta `dataProtectionKeysPersisted: true` sem revelar caminho ou conteúdo. O teste de integração também abre um provider independente com o mesmo diretório e confirma leitura após reinicialização simulada. Após a primeira publicação com o novo repositório, os usuários podem precisar entrar novamente porque cookies antigos foram protegidos com outro key ring.
 
 **Nunca publique chaves XML, senhas SQL, tokens ou capturas do armazenamento de chaves.**
 
@@ -31,7 +31,7 @@ A migração inicial passou na CI da PR #60 e a atualização para Mapster 10.0.
 2. Confirme `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Database__ApplyMigrations=false`.
 3. Atualize o branch `main` no seu computador e publique `GymManagementPL` com o perfil WebDeploy existente.
 4. Se a publicação for feita pelo ZIP de artefato GitHub Actions, extraia o pacote **interno** para a pasta da aplicação: não envie o ZIP de artefato bruto ao servidor sem extração.
-5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261209-release-5`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
+5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261210-release-6`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
 6. Se o HTTP 500 persistir, use o **código de referência** exibido na página atualizada e verifique o log de erro correspondente. Envie só a exceção sem credenciais nem dados de alunos.
 7. Faça login SuperAdmin, abra Alunos > Cadastrar aluno, faça um teste autorizado, retorne à listagem e verifique a persistência. Só então teste os demais perfis e o APK.
 
