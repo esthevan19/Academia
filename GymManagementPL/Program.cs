@@ -50,25 +50,10 @@ namespace GymManagementPL
 
                 var keyFolder = new DirectoryInfo(Path.GetFullPath(keyDirectory));
                 keyDirectory = keyFolder.FullName;
-                var protectedRoots = new[]
-                {
+                DataProtectionKeyPathValidator.EnsureOutsideRoots(
+                    keyFolder.FullName,
                     builder.Environment.WebRootPath,
-                    builder.Environment.ContentRootPath
-                };
-                var fullKeyPath = keyFolder.FullName;
-                var pathComparison = OperatingSystem.IsWindows()
-                    ? StringComparison.OrdinalIgnoreCase
-                    : StringComparison.Ordinal;
-                foreach (var protectedRoot in protectedRoots.Where(path => !string.IsNullOrWhiteSpace(path)))
-                {
-                    var root = Path.GetFullPath(protectedRoot!)
-                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                    var rootPrefix = root + Path.DirectorySeparatorChar;
-                    if (string.Equals(fullKeyPath, root, pathComparison) ||
-                        fullKeyPath.StartsWith(rootPrefix, pathComparison))
-                        throw new InvalidOperationException(
-                            "O diretório de Data Protection precisa ficar fora de wwwroot e ContentRootPath.");
-                }
+                    builder.Environment.ContentRootPath);
 
                 keyFolder.Create();
 
