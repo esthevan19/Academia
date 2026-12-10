@@ -241,6 +241,23 @@ try
         });
         await planLookup.SaveChangesAsync();
 
+        // Os termos comerciais não podem ser alterados retroativamente após uma matrícula.
+        using var historicalEdit = await client.PostAsync($"/Plan/Edit/{editablePlan.Id}",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value),
+                ["PlanName"] = "Alteração histórica indevida",
+                ["Description"] = "Tentativa de alterar termos já vendidos",
+                ["DurationDays"] = "60",
+                ["Price"] = "199,90"
+            }));
+        if (historicalEdit.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception("Edição de plano com histórico não foi bloqueada.");
+        planLookup.ChangeTracker.Clear();
+        var preservedPlan = await planLookup.Plans.AsNoTracking().SingleAsync(x => x.Id == editablePlan.Id);
+        if (preservedPlan.Name != renamed || preservedPlan.DurationDays != 45 || preservedPlan.Price != 149.90m)
+            throw new Exception("A edição alterou os termos de um plano com histórico de matrícula.");
+
         using var deleteReply = await client.PostAsync($"/Plan/Delete/{editablePlan.Id}",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
