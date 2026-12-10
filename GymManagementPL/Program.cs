@@ -3,6 +3,7 @@ using GymManagementPL.Services;
 using GymManagementBLL.Services.AttachmentService;
 using GymManagementBLL.Services.Classes;
 using GymManagementBLL.Services.Interfaces;
+using GymManagementPL.Security;
 using GymManagementDAL.Data.Contexts;
 using GymManagementDAL.Data.DataSeed;
 using GymManagementDAL.Entities;
@@ -48,7 +49,13 @@ namespace GymManagementPL
                     throw new InvalidOperationException(
                         "DataProtection__KeysDirectory precisa apontar para um diretório absoluto e privado.");
 
-                var keyFolder = new DirectoryInfo(keyDirectory);
+                var keyFolder = new DirectoryInfo(Path.GetFullPath(keyDirectory));
+                keyDirectory = keyFolder.FullName;
+                DataProtectionKeyPathValidator.EnsureOutsideRoots(
+                    keyFolder.FullName,
+                    builder.Environment.WebRootPath,
+                    builder.Environment.ContentRootPath);
+
                 keyFolder.Create();
 
                 // Falhar no startup se o AppPool não puder gravar; não descobrir isso
@@ -270,10 +277,40 @@ namespace GymManagementPL
             // falhas de escrita/leitura na pasta privada persistente do provedor.
             var startupProtector = app.Services.GetRequiredService<IDataProtectionProvider>()
                 .CreateProtector("GymFlow.StartupProbe");
-            var startupProbe = Guid.NewGuid().ToString("N");
-            var protectedProbe = startupProtector.Protect(startupProbe);
-            if (startupProtector.Unprotect(protectedProbe) != startupProbe)
-                throw new InvalidOperationException("O key ring de Data Protection não passou no teste de leitura.");
+            const string persistedKeyRingMarker = "GymFlow.DataProtection.KeyRing.Persistent.v1";
+            if (!string.IsNullOrWhiteSpace(keyDirectory))
+            {
+                // O marcador protegido sobrevive a reciclagens. Se o key ring desaparecer,
+                // não iniciar silenciosamente com chaves novas e invalidar cookies existentes.
+                var markerPath = Path.Combine(keyDirectory, ".gymflow-data-protection-probe");
+                if (File.Exists(markerPath))
+                {
+                    string recoveredMarker;
+                    try
+                    {
+                        recoveredMarker = startupProtector.Unprotect(File.ReadAllText(markerPath));
+                    }
+                    catch (Exception exception)
+                    {
+                        throw new InvalidOperationException(
+                            "O key ring persistido não conseguiu abrir o marcador anterior. Preserve as chaves existentes.",
+                            exception);
+                    }
+                    if (recoveredMarker != persistedKeyRingMarker)
+                        throw new InvalidOperationException("O marcador do key ring Data Protection não corresponde.");
+                }
+                else
+                {
+                    File.WriteAllText(markerPath, startupProtector.Protect(persistedKeyRingMarker));
+                }
+            }
+            else
+            {
+                var startupProbe = Guid.NewGuid().ToString("N");
+                var protectedProbe = startupProtector.Protect(startupProbe);
+                if (startupProtector.Unprotect(protectedProbe) != startupProbe)
+                    throw new InvalidOperationException("O key ring de Data Protection não passou no teste de leitura.");
+            }
 
             #region DataSeed
 
@@ -351,14 +388,15 @@ namespace GymManagementPL
                 bool? dataProtectionKeysPersisted = app.Environment.IsProduction()
                     ? !string.IsNullOrWhiteSpace(keyDirectory) &&
                       Directory.Exists(keyDirectory) &&
-                      Directory.EnumerateFiles(keyDirectory, "key-*.xml").Any()
+                      Directory.EnumerateFiles(keyDirectory, "key-*.xml").Any() &&
+                      File.Exists(Path.Combine(keyDirectory, ".gymflow-data-protection-probe"))
                     : null;
                 var operational = databaseOk && dataProtectionKeysPersisted != false;
                 return Results.Json(new
                 {
                     application = "GymFlow",
                     status = operational ? "ok" : "unavailable",
-                    revision = "20261210-release-6",
+                    revision = "20261210-release-7",
                     dataProtectionKeysPersisted
                 }, statusCode: operational ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
             }).AllowAnonymous();

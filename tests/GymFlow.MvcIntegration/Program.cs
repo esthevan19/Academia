@@ -114,7 +114,7 @@ try
     // Confirma que o key ring foi gravado e pode ser lido por um novo provider,
     // simulando a reciclagem do AppPool/reinicialização da aplicação.
     var keyFiles = Directory.GetFiles(dataProtectionPath, "key-*.xml");
-    if (keyFiles.Length == 0)
+    if (keyFiles.Length == 0 || !File.Exists(Path.Combine(dataProtectionPath, ".gymflow-data-protection-probe")) )
         throw new Exception("Data Protection não persistiu nenhuma chave no diretório configurado.");
     var protector = factory.Services.GetRequiredService<IDataProtectionProvider>()
         .CreateProtector("GymFlow.MvcIntegration.Persistence");
@@ -125,13 +125,22 @@ try
         .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
     using (var restartedProvider = restartedServices.BuildServiceProvider())
     {
-        var recovered = restartedProvider.GetRequiredService<IDataProtectionProvider>()
+        var restartedDataProtection = restartedProvider.GetRequiredService<IDataProtectionProvider>();
+        var recovered = restartedDataProtection
             .CreateProtector("GymFlow.MvcIntegration.Persistence")
             .Unprotect(protectedValue);
         if (recovered != "chave-persistente-ok")
             throw new Exception("Um novo provider não conseguiu ler o key ring persistido.");
+
+        var persistedMarker = restartedDataProtection
+            .CreateProtector("GymFlow.StartupProbe")
+            .Unprotect(File.ReadAllText(Path.Combine(dataProtectionPath, ".gymflow-data-protection-probe")));
+        if (persistedMarker != "GymFlow.DataProtection.KeyRing.Persistent.v1")
+            throw new Exception("O marcador persistente do key ring não pôde ser recuperado após reinicialização.");
     }
-    Console.WriteLine("OK: Data Protection persiste chaves e permite descriptografar após reinicialização.");
+    Console.WriteLine("OK: Data Protection persiste chaves e marcador e permite descriptografar após reinicialização.");
+
+
 
     var tokenInput = Regex.Match(html, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
     var tokenValue = Regex.Match(tokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);

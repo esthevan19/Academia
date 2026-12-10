@@ -5,6 +5,7 @@ using GymManagementBLL.ViewModels.TrainerViewModels;
 using GymManagementBLL.ViewModels.AdminManamentViewModels;
 using GymManagementPL.Controllers;
 using GymManagementPL.Controllers.Api;
+using GymManagementPL.Security;
 using GymManagementBLL.Services.AttachmentService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -46,6 +47,31 @@ void AssertProtectedWithJwt(Type controller)
 }
 
 AssertRole(typeof(MembersApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
+
+// O key ring deve ficar fora das raízes publicadas e o caminho privado é permitido.
+var pathContractRoot = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "GymFlowKeyPathContracts"));
+var publicPathRoot = Path.Combine(pathContractRoot, "wwwroot");
+var contentPathRoot = Path.Combine(pathContractRoot, "application");
+DataProtectionKeyPathValidator.EnsureOutsideRoots(
+    Path.Combine(pathContractRoot, "private", "keys"), publicPathRoot, contentPathRoot);
+assertions++;
+
+void AssertKeyPathRejected(string candidate, string protectedRoot)
+{
+    try
+    {
+        DataProtectionKeyPathValidator.EnsureOutsideRoots(candidate, protectedRoot);
+        throw new Exception($"Caminho público aceito para Data Protection: {candidate}");
+    }
+    catch (InvalidOperationException exception) when
+        (exception.Message.Contains("wwwroot", StringComparison.OrdinalIgnoreCase) ||
+         exception.Message.Contains("ContentRootPath", StringComparison.OrdinalIgnoreCase))
+    {
+        assertions++;
+    }
+}
+AssertKeyPathRejected(Path.Combine(publicPathRoot, "private-keys"), publicPathRoot);
+AssertKeyPathRejected(Path.Combine(contentPathRoot, "private-keys"), contentPathRoot);
 
 void AssertMaxLength(Type model, string propertyName, int expected)
 {

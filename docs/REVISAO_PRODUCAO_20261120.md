@@ -1,11 +1,11 @@
 # Revisão de produção: GymFlow / MonsterASP
 
-> Atualizado em 09/12/2026 após o hardening de uploads, cookies, cabeçalhos HTTP, política de privacidade e edição de treinos.
+> Atualizado em 10/12/2026 após o hardening de uploads, cookies, cabeçalhos HTTP, política de privacidade e edição de treinos.
 
 ## Evidências do log fornecido em 20/11/2026
 
 - A aplicação inicia em modo `Production` e responde a consultas reais SQL/Identity.
-- O log histórico compartilhado apresentou aviso de chave efêmera no ambiente em que foi coletado. Isso não comprova que o ambiente Production sob IIS use armazenamento efêmero; o ASP.NET Core detecta IIS e usa o Registro HKLM com ACL e DPAPI.
+- O log histórico apresentou aviso de chave efêmera. A documentação específica da MonsterASP informa que o armazenamento padrão pode ser efêmero na hospedagem compartilhada; não assumir que o comportamento genérico do IIS (HKLM/DPAPI) se aplica ao plano. A implementação atual usa a pasta privada persistente do provedor e valida um marcador protegido em cada inicialização.
 - **Não há uma exceção do GET /Member/Create** no trecho compartilhado. Não é possível atribuir o HTTP 500 apenas a essas mensagens.
 - Alterações neste documento não são uma migração do banco: mantenha `Database__ApplyMigrations=false`.
 
@@ -15,7 +15,7 @@ A documentação específica da MonsterASP (atualizada em 02/11/2026) informa qu
 
 `DataProtection__KeysDirectory` permanece como override opcional para outro diretório absoluto e privado. O startup testa a permissão de escrita e interrompe a inicialização se o AppPool não puder gravar. **Não aplicamos DPAPI** no MonsterASP, seguindo a orientação do provedor: o key ring XML fica na pasta privada isolada do site, sem criptografia em repouso. Nunca publicar esses arquivos ou colocá-los em `wwwroot`.
 
-O startup cria/abre o key ring e valida proteção/desproteção antes de aceitar tráfego. `/api/health` reporta `dataProtectionKeysPersisted: true` sem revelar caminho ou conteúdo. O teste de integração também abre um provider independente com o mesmo diretório e confirma leitura após reinicialização simulada. Após a primeira publicação com o novo repositório, os usuários podem precisar entrar novamente porque cookies antigos foram protegidos com outro key ring.
+O startup rejeita diretórios dentro de `wwwroot` ou `ContentRootPath`, cria/abre o key ring e valida um marcador protegido persistente antes de aceitar tráfego. Se as chaves anteriores desaparecerem, a aplicação não inicia com um key ring novo e não invalida cookies silenciosamente. `/api/health` reporta `dataProtectionKeysPersisted: true` sem revelar caminho ou conteúdo. O teste de integração também abre um provider independente com o mesmo diretório e confirma leitura após reinicialização simulada. Após a primeira publicação com o novo repositório, os usuários podem precisar entrar novamente porque cookies antigos foram protegidos com outro key ring. O backup privado deve preservar a pasta `private/keys` e o marcador `.gymflow-data-protection-probe`; restrinja o acesso aos backups porque os XML do key ring ficam sem criptografia em repouso pelo host.
 
 **Nunca publique chaves XML, senhas SQL, tokens ou capturas do armazenamento de chaves.**
 
@@ -31,7 +31,7 @@ A migração inicial passou na CI da PR #60 e a atualização para Mapster 10.0.
 2. Confirme `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Database__ApplyMigrations=false`.
 3. Atualize o branch `main` no seu computador e publique `GymManagementPL` com o perfil WebDeploy existente.
 4. Se a publicação for feita pelo ZIP de artefato GitHub Actions, extraia o pacote **interno** para a pasta da aplicação: não envie o ZIP de artefato bruto ao servidor sem extração.
-5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261210-release-6`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
+5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261210-release-7`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
 6. Se o HTTP 500 persistir, use o **código de referência** exibido na página atualizada e verifique o log de erro correspondente. Envie só a exceção sem credenciais nem dados de alunos.
 7. Faça login SuperAdmin, abra Alunos > Cadastrar aluno, faça um teste autorizado, retorne à listagem e verifique a persistência. Só então teste os demais perfis e o APK.
 
