@@ -266,6 +266,15 @@ namespace GymManagementPL
 
             var app = builder.Build();
 
+            // Gera/abre o key ring antes de aceitar tráfego. Isso detecta no startup
+            // falhas de escrita/leitura na pasta privada persistente do provedor.
+            var startupProtector = app.Services.GetRequiredService<IDataProtectionProvider>()
+                .CreateProtector("GymFlow.StartupProbe");
+            var startupProbe = Guid.NewGuid().ToString("N");
+            var protectedProbe = startupProtector.Protect(startupProbe);
+            if (startupProtector.Unprotect(protectedProbe) != startupProbe)
+                throw new InvalidOperationException("O key ring de Data Protection não passou no teste de leitura.");
+
             #region DataSeed
 
             using (var scope = app.Services.CreateScope())
@@ -338,12 +347,20 @@ namespace GymManagementPL
                 {
                     databaseOk = false;
                 }
+
+                bool? dataProtectionKeysPersisted = app.Environment.IsProduction()
+                    ? !string.IsNullOrWhiteSpace(keyDirectory) &&
+                      Directory.Exists(keyDirectory) &&
+                      Directory.EnumerateFiles(keyDirectory, "key-*.xml").Any()
+                    : null;
+                var operational = databaseOk && dataProtectionKeysPersisted != false;
                 return Results.Json(new
                 {
                     application = "GymFlow",
-                    status = databaseOk ? "ok" : "unavailable",
-                    revision = "20261210-release-6"
-                }, statusCode: databaseOk ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+                    status = operational ? "ok" : "unavailable",
+                    revision = "20261210-release-6",
+                    dataProtectionKeysPersisted
+                }, statusCode: operational ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
             }).AllowAnonymous();
 
             app.MapStaticAssets();
