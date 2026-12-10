@@ -774,17 +774,17 @@ try
         var membershipHtml = await membershipPage.Content.ReadAsStringAsync();
         if (membershipPage.StatusCode != HttpStatusCode.OK)
             throw new Exception("Tela de matrículas não abriu para teste de cancelamento.");
-        var tokenInput = Regex.Match(membershipHtml,
+        var membershipCancelTokenInput = Regex.Match(membershipHtml,
             @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
-        var token = Regex.Match(tokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
-        if (!token.Success) throw new Exception("Tela de matrículas sem antiforgery para cancelamento.");
+        var membershipCancelToken = Regex.Match(membershipCancelTokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
+        if (!membershipCancelToken.Success) throw new Exception("Tela de matrículas sem antiforgery para cancelamento.");
         using var memberLookup = new GymDbContext(options);
         var memberIdToCancel = await memberLookup.Members.AsNoTracking()
             .Where(x => x.Email == formData["Email"]).Select(x => x.Id).SingleAsync();
         using var cancelReply = await client.PostAsync("/Membership/Cancel", new FormUrlEncodedContent(
             new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value),
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(membershipCancelToken.Groups[1].Value),
                 ["id"] = memberIdToCancel.ToString()
             }));
         if (cancelReply.StatusCode != HttpStatusCode.Redirect)
@@ -800,9 +800,9 @@ try
     }
     using (var cancelledPage = await client.GetAsync("/Membership/Index"))
     {
-        var html = await cancelledPage.Content.ReadAsStringAsync();
-        if (!html.Contains("Cancelada", StringComparison.Ordinal) ||
-            !html.Contains("cancelada(s)", StringComparison.Ordinal))
+        var cancelledMembershipHtml = await cancelledPage.Content.ReadAsStringAsync();
+        if (!cancelledMembershipHtml.Contains("Cancelada", StringComparison.Ordinal) ||
+            !cancelledMembershipHtml.Contains("cancelada(s)", StringComparison.Ordinal))
             throw new Exception("Resumo de matrículas não separou canceladas de vencidas.");
     }
     Console.WriteLine("OK: cancelamento encerra vigência, preserva histórico e separa canceladas de vencidas.");
