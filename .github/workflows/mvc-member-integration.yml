@@ -2,7 +2,7 @@ name: MVC authenticated member create integration
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/plan-edit-and-delete]
   push:
     branches: [main]
     paths:
