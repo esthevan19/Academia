@@ -50,20 +50,24 @@ namespace GymManagementPL
 
                 var keyFolder = new DirectoryInfo(Path.GetFullPath(keyDirectory));
                 keyDirectory = keyFolder.FullName;
-                var webRootPath = builder.Environment.WebRootPath;
-                if (!string.IsNullOrWhiteSpace(webRootPath))
+                var protectedRoots = new[]
                 {
-                    var publicRoot = Path.GetFullPath(webRootPath)
+                    builder.Environment.WebRootPath,
+                    builder.Environment.ContentRootPath
+                };
+                var fullKeyPath = keyFolder.FullName;
+                var pathComparison = OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal;
+                foreach (var protectedRoot in protectedRoots.Where(path => !string.IsNullOrWhiteSpace(path)))
+                {
+                    var root = Path.GetFullPath(protectedRoot!)
                         .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                    var fullKeyPath = keyFolder.FullName;
-                    var publicPrefix = publicRoot + Path.DirectorySeparatorChar;
-                    var pathComparison = OperatingSystem.IsWindows()
-                        ? StringComparison.OrdinalIgnoreCase
-                        : StringComparison.Ordinal;
-                    if (string.Equals(fullKeyPath, publicRoot, pathComparison) ||
-                        fullKeyPath.StartsWith(publicPrefix, pathComparison))
+                    var rootPrefix = root + Path.DirectorySeparatorChar;
+                    if (string.Equals(fullKeyPath, root, pathComparison) ||
+                        fullKeyPath.StartsWith(rootPrefix, pathComparison))
                         throw new InvalidOperationException(
-                            "O diretório de Data Protection não pode ficar dentro de wwwroot.");
+                            "O diretório de Data Protection precisa ficar fora de wwwroot e ContentRootPath.");
                 }
 
                 keyFolder.Create();
