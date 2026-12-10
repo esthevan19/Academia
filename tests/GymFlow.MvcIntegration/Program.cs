@@ -472,6 +472,25 @@ try
         mobile.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer", sessionJson.RootElement.GetProperty("token").GetString());
 
+        // Contrato usado pelo app React Native: o aluno vinculado recebe QR de entrada,
+        // com imagem PNG, prazo curto e token armazenado somente como hash no SQL.
+        using var accessQrResponse = await mobile.PostAsync("/api/access/mine/qr", content: null);
+        if (accessQrResponse.StatusCode != HttpStatusCode.OK)
+            throw new Exception($"API de QR de entrada falhou: HTTP {(int)accessQrResponse.StatusCode}.");
+        using var accessQrJson = JsonDocument.Parse(await accessQrResponse.Content.ReadAsStringAsync());
+        var accessQrRoot = accessQrJson.RootElement;
+        var qrImage = accessQrRoot.GetProperty("qrImage").GetString();
+        var qrLifetime = accessQrRoot.GetProperty("expiresInSeconds").GetInt32();
+        if (!accessQrRoot.GetProperty("success").GetBoolean() ||
+            qrImage is null || !qrImage.StartsWith("data:image/png;base64,", StringComparison.Ordinal) ||
+            qrLifetime is <= 0 or > 90)
+            throw new Exception("API de QR de entrada retornou imagem ou validade inválida.");
+        attendanceDb.ChangeTracker.Clear();
+        if (!await attendanceDb.GymAccessTokens.AsNoTracking().AnyAsync(x =>
+                x.MemberId == studentId && x.UsedAtUtc == null && x.ExpiresAtUtc > DateTime.UtcNow))
+            throw new Exception("Token de entrada não foi persistido como hash no banco.");
+        Console.WriteLine("OK: app recebe QR de entrada PNG, token temporário e persistência segura no SQL.");
+
         using var classes = await mobile.GetFromJsonAsync<JsonDocument>("/api/sessions")
             ?? throw new Exception("A API não devolveu as aulas.");
         if (!classes.RootElement.GetProperty("sessions").EnumerateArray()
