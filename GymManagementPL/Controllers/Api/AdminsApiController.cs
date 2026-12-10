@@ -41,8 +41,8 @@ public class AdminsApiController : ControllerBase
     public sealed record CreateStudentAccountRequest(
         [Required, EmailAddress] string Email,
         [Required, StringLength(50, MinimumLength = 3)] string UserName,
-        [Required] string FirstName,
-        [Required] string LastName,
+        [Required, StringLength(50, MinimumLength = 1)] string FirstName,
+        [Required, StringLength(50, MinimumLength = 1)] string LastName,
         string? PhoneNumber,
         [Required, MinLength(12)] string Password,
         [Required] string ConfirmPassword);
