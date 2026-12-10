@@ -37,7 +37,7 @@ jobs:
           GYMFLOW_TEST_SQL: 'Server=127.0.0.1,1433;Database=GymFlowIntegration;User ID=sa;Password=CI_Only_Mssql_Password_2026!;TrustServerCertificate=True;Encrypt=True'
         run: dotnet run --project tests/GymFlow.SqlIntegration/GymFlow.SqlIntegration.csproj --configuration Release --no-restore
       - name: Guardar o SQL da renovação validado
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: GymFlow-Migrations-SQL-Integration
           path: ${{ runner.temp }}/GymFlow-Migrations-Idempotent-Test.sql
