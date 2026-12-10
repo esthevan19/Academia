@@ -33,6 +33,14 @@ if health_json="$(curl --silent --show-error --location --connect-timeout 8 --ma
   echo "Revisão atualmente publicada: $revision"
   if [[ "$revision" != "20261210-release-6" ]]; then
     echo "AVISO: hospedagem ainda não está na revisão 20261210-release-6; publique o pacote após validar o schema."
+  else
+    keys_persisted="$(printf '%s' "$health_json" | jq -r '.dataProtectionKeysPersisted // false' 2>/dev/null || echo false)"
+    if [[ "$keys_persisted" == "true" ]]; then
+      echo "OK: Data Protection confirma key ring persistido fora de wwwroot."
+    else
+      echo "FALHA: revisão atual não confirmou chaves Data Protection persistidas." >&2
+      failures=$((failures + 1))
+    fi
   fi
 else
   echo "AVISO: não foi possível ler o marcador de revisão do health check."
