@@ -125,17 +125,19 @@ try
         .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
     using (var restartedProvider = restartedServices.BuildServiceProvider())
     {
-        var recovered = restartedProvider.GetRequiredService<IDataProtectionProvider>()
+        var restartedDataProtection = restartedProvider.GetRequiredService<IDataProtectionProvider>();
+        var recovered = restartedDataProtection
             .CreateProtector("GymFlow.MvcIntegration.Persistence")
             .Unprotect(protectedValue);
         if (recovered != "chave-persistente-ok")
             throw new Exception("Um novo provider não conseguiu ler o key ring persistido.");
+
+        var persistedMarker = restartedDataProtection
+            .CreateProtector("GymFlow.StartupProbe")
+            .Unprotect(File.ReadAllText(Path.Combine(dataProtectionPath, ".gymflow-data-protection-probe")));
+        if (persistedMarker != "GymFlow.DataProtection.KeyRing.Persistent.v1")
+            throw new Exception("O marcador persistente do key ring não pôde ser recuperado após reinicialização.");
     }
-    var persistedMarker = restartedProvider.GetRequiredService<IDataProtectionProvider>()
-        .CreateProtector("GymFlow.StartupProbe")
-        .Unprotect(File.ReadAllText(Path.Combine(dataProtectionPath, ".gymflow-data-protection-probe")));
-    if (persistedMarker != "GymFlow.DataProtection.KeyRing.Persistent.v1")
-        throw new Exception("O marcador persistente do key ring não pôde ser recuperado após reinicialização.");
     Console.WriteLine("OK: Data Protection persiste chaves e marcador e permite descriptografar após reinicialização.");
 
     // Impede configuração acidental do key ring dentro da raiz pública.
