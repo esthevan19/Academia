@@ -92,6 +92,9 @@ try
     var healthRoot = healthJson.RootElement;
     var hasRevision = healthRoot.TryGetProperty("revision", out var revision) &&
                       !string.IsNullOrWhiteSpace(revision.GetString());
+    if (!healthRoot.TryGetProperty("dataProtectionKeysPersisted", out var keysPersisted) ||
+        !keysPersisted.GetBoolean())
+        throw new Exception("Health check não confirmou persistência das chaves Data Protection no ambiente Production.");
     if (healthResponse.StatusCode != HttpStatusCode.OK ||
         !healthRoot.TryGetProperty("application", out var application) ||
         application.GetString() != "GymFlow" ||
