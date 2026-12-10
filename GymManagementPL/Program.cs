@@ -48,7 +48,23 @@ namespace GymManagementPL
                     throw new InvalidOperationException(
                         "DataProtection__KeysDirectory precisa apontar para um diretório absoluto e privado.");
 
-                var keyFolder = new DirectoryInfo(keyDirectory);
+                var keyFolder = new DirectoryInfo(Path.GetFullPath(keyDirectory));
+                var webRootPath = builder.Environment.WebRootPath;
+                if (!string.IsNullOrWhiteSpace(webRootPath))
+                {
+                    var publicRoot = Path.GetFullPath(webRootPath)
+                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    var fullKeyPath = keyFolder.FullName;
+                    var publicPrefix = publicRoot + Path.DirectorySeparatorChar;
+                    var pathComparison = OperatingSystem.IsWindows()
+                        ? StringComparison.OrdinalIgnoreCase
+                        : StringComparison.Ordinal;
+                    if (string.Equals(fullKeyPath, publicRoot, pathComparison) ||
+                        fullKeyPath.StartsWith(publicPrefix, pathComparison))
+                        throw new InvalidOperationException(
+                            "O diretório de Data Protection não pode ficar dentro de wwwroot.");
+                }
+
                 keyFolder.Create();
 
                 // Falhar no startup se o AppPool não puder gravar; não descobrir isso
