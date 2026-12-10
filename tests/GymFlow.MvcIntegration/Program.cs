@@ -161,6 +161,26 @@ try
         throw new Exception("A aplicação aceitou armazenar chaves Data Protection dentro de wwwroot.");
     Console.WriteLine("OK: Data Protection rejeita diretório de chaves dentro de wwwroot.");
 
+    using var invalidContentRootFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+    {
+        builder.UseEnvironment("Production");
+        builder.UseSetting("DataProtection:KeysDirectory", Path.Combine(webEnvironment.ContentRootPath, "private-keys"));
+    });
+    var rejectedContentRootDirectory = false;
+    try
+    {
+        using var ignoredClient = invalidContentRootFactory.CreateClient();
+    }
+    catch (Exception exception)
+    {
+        while (exception.InnerException is not null) exception = exception.InnerException;
+        rejectedContentRootDirectory = exception is InvalidOperationException &&
+            exception.Message.Contains("ContentRootPath", StringComparison.OrdinalIgnoreCase);
+    }
+    if (!rejectedContentRootDirectory)
+        throw new Exception("A aplicação aceitou armazenar chaves dentro da pasta publicada.");
+    Console.WriteLine("OK: Data Protection rejeita diretório de chaves dentro de ContentRootPath.");
+
     var tokenInput = Regex.Match(html, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
     var tokenValue = Regex.Match(tokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
     if (!tokenValue.Success) throw new InvalidOperationException("Formulário não possui antiforgery token.");
