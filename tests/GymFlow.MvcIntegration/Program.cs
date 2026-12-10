@@ -232,14 +232,87 @@ try
         if (updated.Name != renamed || updated.DurationDays != 45 || updated.Price != 149.90m)
             throw new Exception("Nome, duração e preço do plano não foram persistidos corretamente.");
         
-        // Matrícula vencida também protege o plano contra exclusão, preservando o histórico.
+        // Desativar um plano impede novas vendas, mas não interrompe matrículas já pagas.
         var student = await planLookup.Members.AsNoTracking().SingleAsync(x => x.Email == formData["Email"]);
-        planLookup.Memberships.Add(new Membership
+        var activeMembership = new Membership
         {
             MemberId = student.Id, PlanId = editablePlan.Id,
-            CreatedAt = BrazilClock.Now.AddDays(-60), EndDate = BrazilClock.Now.AddDays(-30)
-        });
+            CreatedAt = BrazilClock.Now.AddDays(-10), EndDate = BrazilClock.Now.AddDays(20)
+        };
+        planLookup.Memberships.Add(activeMembership);
         await planLookup.SaveChangesAsync();
+
+        using var deactivatePlan = await client.PostAsync($"/Plan/Activate/{editablePlan.Id}",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value)
+            }));
+        if (deactivatePlan.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception("Não foi possível desativar plano com matrícula ativa.");
+        planLookup.ChangeTracker.Clear();
+        var inactivePlan = await planLookup.Plans.AsNoTracking().SingleAsync(x => x.Id == editablePlan.Id);
+        var stillActiveMembership = await planLookup.Memberships.AsNoTracking()
+            .SingleAsync(x => x.MemberId == student.Id && x.PlanId == editablePlan.Id);
+        if (inactivePlan.IsActive || stillActiveMembership.EndDate <= BrazilClock.Now)
+            throw new Exception("Desativar o plano interrompeu indevidamente uma matrícula vigente.");
+
+        var otherMember = new Member
+        {
+            Name = "Aluno Plano Inativo",
+            Email = "plano-inativo-" + Guid.NewGuid().ToString("N")[..8] + "@example.com",
+            Phone = "519" + Random.Shared.Next(10000000, 99999999).ToString(),
+            DateOfBirth = new DateOnly(2000, 1, 1), Gender = Gender.Male,
+            Photo = "default-avatar.png",
+            Address = new Address { BuildingNumber = 2, Street = "Rua Teste", City = "Parobe" },
+            HealthRecord = new HealthRecord { Weight = 70m, Height = 1.70m, BloodType = "O+" }
+        };
+        planLookup.Members.Add(otherMember);
+        await planLookup.SaveChangesAsync();
+        using (var membershipScope = factory.Services.CreateScope())
+        {
+            var membershipService = membershipScope.ServiceProvider.GetRequiredService<GymManagementBLL.Services.Interfaces.IMembershipService>();
+            var createdForInactivePlan = membershipService.CreateMembership(
+                new GymManagementBLL.ViewModels.MembershipViewModels.CreateMembershipViewModel
+                {
+                    MemberId = otherMember.Id, PlanId = editablePlan.Id
+                });
+            if (createdForInactivePlan)
+                throw new Exception("O sistema vendeu matrícula nova em um plano desativado.");
+        }
+
+        using var reactivatePlan = await client.PostAsync($"/Plan/Activate/{editablePlan.Id}",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value)
+            }));
+        if (reactivatePlan.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception("Não foi possível reativar o plano.");
+        planLookup.ChangeTracker.Clear();
+        if (!await planLookup.Plans.AsNoTracking().AnyAsync(x => x.Id == editablePlan.Id && x.IsActive))
+            throw new Exception("Plano não voltou ao estado ativo.");
+
+        // Mesmo vencida, a matrícula preserva os termos comerciais que foram vendidos.
+        var expiredMembership = await planLookup.Memberships
+            .SingleAsync(x => x.MemberId == student.Id && x.PlanId == editablePlan.Id);
+        expiredMembership.EndDate = BrazilClock.Now.AddDays(-30);
+        await planLookup.SaveChangesAsync();
+
+        // Os termos comerciais não podem ser alterados retroativamente após uma matrícula.
+        using var historicalEdit = await client.PostAsync($"/Plan/Edit/{editablePlan.Id}",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value),
+                ["PlanName"] = "Alteração histórica indevida",
+                ["Description"] = "Tentativa de alterar termos já vendidos",
+                ["DurationDays"] = "60",
+                ["Price"] = "199,90"
+            }));
+        if (historicalEdit.StatusCode != HttpStatusCode.Redirect)
+            throw new Exception("Edição de plano com histórico não foi bloqueada.");
+        planLookup.ChangeTracker.Clear();
+        var preservedPlan = await planLookup.Plans.AsNoTracking().SingleAsync(x => x.Id == editablePlan.Id);
+        if (preservedPlan.Name != renamed || preservedPlan.DurationDays != 45 || preservedPlan.Price != 149.90m)
+            throw new Exception("A edição alterou os termos de um plano com histórico de matrícula.");
 
         using var deleteReply = await client.PostAsync($"/Plan/Delete/{editablePlan.Id}",
             new FormUrlEncodedContent(new Dictionary<string, string>

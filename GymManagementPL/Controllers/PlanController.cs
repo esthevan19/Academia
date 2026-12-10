@@ -75,7 +75,7 @@ namespace GymManagementPL.Controllers
 
             if (plan == null)
             {
-                TempData["ErrorMessage"] = "Não foi possível localizar o plano para editar.";
+                TempData["ErrorMessage"] = "O plano não existe ou já possui histórico de matrículas. Para preservar os termos vendidos, crie um novo plano em vez de alterar este.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -104,7 +104,7 @@ namespace GymManagementPL.Controllers
             if (result)
                 TempData["SuccessMessage"] = "Plano atualizado com sucesso!";
             else
-                TempData["ErrorMessage"] = "Não foi possível atualizar o plano.";
+                TempData["ErrorMessage"] = "Este plano já possui histórico de matrículas e não pode ter nome, preço ou duração alterados. Cadastre um novo plano para preservar o histórico.";
 
             return RedirectToAction(nameof(Index));
 

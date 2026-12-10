@@ -94,7 +94,8 @@ namespace GymManagementBLL.Services.Classes
         public UpdatePlanViewModel? GetPlanToUpdate(int planId)
         {
             var plan = _unitOfWork.GetRepository<Plan>().GetById(planId);
-            if (plan == null || HasActivateMemberships(planId))
+            // Sem snapshots em Membership, bloquear alterações retroativas após a primeira matrícula.
+            if (plan == null || HasAnyMemberships(planId))
                 return null;
 
             return _mapper.Map<UpdatePlanViewModel>(plan);
@@ -108,7 +109,8 @@ namespace GymManagementBLL.Services.Classes
 
                 var planRepo = _unitOfWork.GetRepository<Plan>();
                 var existingPlan = planRepo.GetById(planId);
-                if (existingPlan is null || HasActivateMemberships(planId)) return false;
+                // Sem snapshots em Membership, preservar os termos vendidos em matrículas antigas.
+                if (existingPlan is null || HasAnyMemberships(planId)) return false;
 
                 _mapper.Map(updatedPlan, existingPlan);
 
@@ -162,8 +164,9 @@ namespace GymManagementBLL.Services.Classes
 
                 var planRepo = _unitOfWork.GetRepository<Plan>();
                 var plan = planRepo.GetById(planId);
-                if (plan == null || HasActivateMemberships(planId)) return false;
+                if (plan == null) return false;
 
+                // Desativar impede novas vendas, mas não interrompe matrículas já pagas.
                 plan.IsActive = !plan.IsActive;
 
                 planRepo.Update(plan);
@@ -181,12 +184,6 @@ namespace GymManagementBLL.Services.Classes
         #endregion
 
         #region Helper Method
-
-        private bool HasActivateMemberships(int planId)
-        {
-            return _unitOfWork.GetRepository<Membership>()
-                .GetAll(mp => mp.PlanId == planId && mp.EndDate >= BrazilClock.Now).Any();
-        }
 
         private bool HasAnyMemberships(int planId)
         {

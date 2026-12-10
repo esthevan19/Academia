@@ -10,11 +10,14 @@ namespace GymManagementBLL.ViewModels.TrainerViewModels
 {
 	public class TrainerToUpdateViewModel
 	{
+	[Required(ErrorMessage = "Informe o nome completo.")]
+	[StringLength(50, MinimumLength = 2, ErrorMessage = "O nome deve ter entre 2 e 50 caracteres.")]
 	[Display(Name = "Nome completo")]
 	public string Name { get; set; } = null!;
 
 		[Required(ErrorMessage = "Informe o e-mail.")]
 		[EmailAddress(ErrorMessage = "Informe um e-mail válido.")]
+		[StringLength(100, ErrorMessage = "O e-mail deve ter no máximo 100 caracteres.")]
 
 		public string Email { get; set; } = null!;
 
@@ -37,7 +40,7 @@ namespace GymManagementBLL.ViewModels.TrainerViewModels
 		public string City { get; set; } = null!;
 
 		[Required(ErrorMessage = "Informe a rua.")]
-		[StringLength(150, MinimumLength = 2, ErrorMessage = "A rua deve ter entre 2 e 150 caracteres.")]
+		[StringLength(50, MinimumLength = 2, ErrorMessage = "A rua deve ter entre 2 e 50 caracteres, conforme o limite do banco.")]
 		[RegularExpression(@"^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9\s.,ºª°/()'-]*$", ErrorMessage = "Informe uma rua válida, permitindo acentos, números e sinais usuais de endereço.")]
 		[Display(Name = "Rua")]
 		public string Street { get; set; } = null!;

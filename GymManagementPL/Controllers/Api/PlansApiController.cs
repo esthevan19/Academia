@@ -46,7 +46,7 @@ public class PlansApiController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         return _planService.UpdatePlan(id, model)
             ? Ok(new { success = true, message = "Plano atualizado com sucesso." })
-            : Conflict(new { success = false, message = "Não foi possível atualizar o plano." });
+            : Conflict(new { success = false, message = "Este plano já possui histórico de matrículas e não pode ter seus termos alterados. Cadastre um novo plano para preservar o histórico." });
     }
 
     [HttpPost("{id:int}/toggle-status")]
