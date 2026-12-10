@@ -98,6 +98,21 @@ namespace GymManagementPL
                             QueueLimit = 0,
                             AutoReplenishment = true
                         }));
+
+                // Evita emissão abusiva de QR, que invalida o código anterior do mesmo aluno.
+                // O middleware roda após autenticação para particionar por usuário, não só por IP.
+                options.AddPolicy("access-qr", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                            ?? context.Connection.RemoteIpAddress?.ToString()
+                            ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        }));
             });
 
             builder.Services.AddControllersWithViews();
@@ -305,10 +320,9 @@ namespace GymManagementPL
             app.UseHttpsRedirection();
             app.UseStaticFiles();
             app.UseRouting();
-            app.UseRateLimiter();
-
             app.UseAuthentication();
-
+            // Executar após autenticação para que limites por usuário usem o ID do JWT.
+            app.UseRateLimiter();
             app.UseAuthorization();
 
             // Diagnóstico público limitado: nenhum dado do banco, chave ou conta é exposto.
