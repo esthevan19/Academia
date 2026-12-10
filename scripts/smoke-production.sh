@@ -31,8 +31,8 @@ if health_json="$(curl --silent --show-error --location --connect-timeout 8 --ma
     --header 'Accept: application/json' "${BASE_URL}/api/health")"; then
   revision="$(printf '%s' "$health_json" | jq -r '.revision // "desconhecida"' 2>/dev/null || echo "desconhecida")"
   echo "Revisão atualmente publicada: $revision"
-  if [[ "$revision" != "20261210-release-7" ]]; then
-    echo "AVISO: hospedagem ainda não está na revisão 20261210-release-7; publique o pacote após validar o schema."
+  if [[ "$revision" != "20261210-release-8" ]]; then
+    echo "AVISO: hospedagem ainda não está na revisão 20261210-release-8; publique o pacote após validar o schema."
   else
     keys_persisted="$(printf '%s' "$health_json" | jq -r '.dataProtectionKeysPersisted // false' 2>/dev/null || echo false)"
     if [[ "$keys_persisted" == "true" ]]; then

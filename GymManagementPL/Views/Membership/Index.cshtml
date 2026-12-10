@@ -5,7 +5,8 @@
     var podeCancelar = User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("Gerente");
     var ativas = matriculas.Count(m => m.IsActive);
     var agendadas = matriculas.Count(m => m.IsScheduled);
-    var vencidas = matriculas.Count - ativas - agendadas;
+    var canceladas = matriculas.Count(m => m.IsCanceled);
+    var vencidas = matriculas.Count - ativas - agendadas - canceladas;
 }
 <style>
     .mat-hero { background:linear-gradient(115deg,#070093,#2a22b9); border-radius:24px; color:#fff; padding:clamp(24px,4vw,42px); }
@@ -20,6 +21,7 @@
     .mat-pill { display:inline-flex; gap:5px; align-items:center; border-radius:999px; padding:6px 11px; background:#e9f8ee; color:#19663b; font-weight:800; font-size:.79rem; }
     .mat-pill.is-expired { background:#f9ecee; color:#8e2439; }
     .mat-pill.is-scheduled { background:#fdf3db; color:#865d0c; }
+    .mat-pill.is-cancelled { background:#eeeef3; color:#55556b; }
     .mat-name { font-weight:800; color:#24243c; }
     .mat-subtle { color:#66667d; font-size:.87rem; }
     .mat-empty { text-align:center; border:1px dashed #d1d0e7; border-radius:18px; padding:44px 24px; background:#fff; }
@@ -50,7 +52,7 @@
 
     <div class="mat-stat mb-4" aria-label="Resumo de matrículas">
         <i class="bi bi-person-check" aria-hidden="true"></i>
-        <div><strong>@matriculas.Count</strong><span class="mat-subtle">@(matriculas.Count == 1 ? "matrícula cadastrada" : "matrículas cadastradas") · @ativas ativa(s) · @agendadas agendada(s) · @vencidas vencida(s)</span></div>
+        <div><strong>@matriculas.Count</strong><span class="mat-subtle">@(matriculas.Count == 1 ? "matrícula cadastrada" : "matrículas cadastradas") · @ativas ativa(s) · @agendadas agendada(s) · @vencidas vencida(s) · @canceladas cancelada(s)</span></div>
     </div>
 
     @if (matriculas.Count == 0)
@@ -85,7 +87,7 @@
                                 <td>@item.PlanName</td>
                                 <td class="text-nowrap">@item.StartDate.ToString("dd/MM/yyyy")</td>
                                 <td class="text-nowrap">@item.EndDate.ToString("dd/MM/yyyy")</td>
-                                <td><span class="mat-pill @(item.IsActive ? "" : item.IsScheduled ? "is-scheduled" : "is-expired")"><i class="bi @(item.IsActive ? "bi-check-circle" : item.IsScheduled ? "bi-clock" : "bi-exclamation-circle")"></i>@item.Status</span></td>
+                                <td><span class="mat-pill @(item.IsCanceled ? "is-cancelled" : item.IsActive ? "" : item.IsScheduled ? "is-scheduled" : "is-expired")"><i class="bi @(item.IsCanceled ? "bi-x-circle" : item.IsActive ? "bi-check-circle" : item.IsScheduled ? "bi-clock" : "bi-exclamation-circle")"></i>@item.Status</span></td>
                                 @if (podeCancelar)
                                 {
                                     <td class="text-end">
