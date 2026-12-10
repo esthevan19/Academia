@@ -342,7 +342,7 @@ namespace GymManagementPL
                 {
                     application = "GymFlow",
                     status = databaseOk ? "ok" : "unavailable",
-                    revision = "20261209-release-5"
+                    revision = "20261210-release-6"
                 }, statusCode: databaseOk ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
             }).AllowAnonymous();
 
