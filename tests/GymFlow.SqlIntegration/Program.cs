@@ -71,7 +71,9 @@ try
         if (memberId <= 0 || planId <= 0)
             throw new Exception("IDs de aluno/plano não foram persistidos.");
 
-        var oldStart = DateTime.Today.AddDays(-60);
+        // Use o mesmo relógio civil do domínio (Brasília), nunca DateTime.Today do runner UTC.
+        var nowLocal = GymManagementDAL.Utilities.BrazilClock.Now;
+        var oldStart = nowLocal.AddDays(-60);
         var oldEnd = oldStart.AddDays(30);
         db.Database.ExecuteSqlInterpolated($"""
             INSERT INTO Memberships (MemberId, PlanId, StartDate, EndDate)
@@ -104,8 +106,8 @@ try
         {
             MemberId = memberId,
             PlanId = planId,
-            CreatedAt = DateTime.Today,
-            EndDate = DateTime.Today.AddDays(30)
+            CreatedAt = nowLocal,
+            EndDate = nowLocal.AddDays(30)
         });
         // Confirma que a migration permite as categorias oficiais com mais de 20 caracteres.
         db.Categories.Add(new Category { CategoryName = "Treinamento funcional" });
