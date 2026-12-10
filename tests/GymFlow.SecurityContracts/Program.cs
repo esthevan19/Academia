@@ -1,4 +1,8 @@
 using System.Reflection;
+using System.ComponentModel.DataAnnotations;
+using GymManagementBLL.ViewModels.MemberViewModels;
+using GymManagementBLL.ViewModels.TrainerViewModels;
+using GymManagementBLL.ViewModels.AdminManamentViewModels;
 using GymManagementPL.Controllers;
 using GymManagementPL.Controllers.Api;
 using GymManagementBLL.Services.AttachmentService;
@@ -42,6 +46,29 @@ void AssertProtectedWithJwt(Type controller)
 }
 
 AssertRole(typeof(MembersApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
+
+void AssertMaxLength(Type model, string propertyName, int expected)
+{
+    var property = model.GetProperty(propertyName) ?? throw new Exception($"Campo ausente: {model.Name}.{propertyName}");
+    var limit = property.GetCustomAttribute<StringLengthAttribute>()?.MaximumLength;
+    if (limit != expected)
+        throw new Exception($"Limite de {model.Name}.{propertyName} deve ser {expected}, recebido: {limit?.ToString() ?? "nenhum"}.");
+    assertions++;
+}
+AssertMaxLength(typeof(CreateMemberViewModel), nameof(CreateMemberViewModel.Name), 50);
+AssertMaxLength(typeof(CreateMemberViewModel), nameof(CreateMemberViewModel.Email), 100);
+AssertMaxLength(typeof(CreateMemberViewModel), nameof(CreateMemberViewModel.Street), 50);
+AssertMaxLength(typeof(MemberToUpdateViewModel), nameof(MemberToUpdateViewModel.Name), 50);
+AssertMaxLength(typeof(MemberToUpdateViewModel), nameof(MemberToUpdateViewModel.Email), 100);
+AssertMaxLength(typeof(MemberToUpdateViewModel), nameof(MemberToUpdateViewModel.Street), 50);
+AssertMaxLength(typeof(CreateTrainerViewModel), nameof(CreateTrainerViewModel.Name), 50);
+AssertMaxLength(typeof(CreateTrainerViewModel), nameof(CreateTrainerViewModel.Email), 100);
+AssertMaxLength(typeof(CreateTrainerViewModel), nameof(CreateTrainerViewModel.Street), 50);
+AssertMaxLength(typeof(TrainerToUpdateViewModel), nameof(TrainerToUpdateViewModel.Name), 50);
+AssertMaxLength(typeof(TrainerToUpdateViewModel), nameof(TrainerToUpdateViewModel.Email), 100);
+AssertMaxLength(typeof(TrainerToUpdateViewModel), nameof(TrainerToUpdateViewModel.Street), 50);
+AssertMaxLength(typeof(CreateAdminViewModel), nameof(CreateAdminViewModel.FirstName), 50);
+AssertMaxLength(typeof(CreateAdminViewModel), nameof(CreateAdminViewModel.LastName), 50);
 AssertRole(typeof(MembersApiController), nameof(MembersApiController.Delete), "SuperAdmin", "Admin", "Gerente");
 AssertRole(typeof(MemberController), nameof(MemberController.HealthRecordDetails), "SuperAdmin", "Admin", "Gerente");
 AssertRole(typeof(MembershipsApiController), null, "SuperAdmin", "Admin", "Gerente", "Recepcionista");
