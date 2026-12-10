@@ -31,8 +31,8 @@ if health_json="$(curl --silent --show-error --location --connect-timeout 8 --ma
     --header 'Accept: application/json' "${BASE_URL}/api/health")"; then
   revision="$(printf '%s' "$health_json" | jq -r '.revision // "desconhecida"' 2>/dev/null || echo "desconhecida")"
   echo "Revisão atualmente publicada: $revision"
-  if [[ "$revision" != "20261209-release-5" ]]; then
-    echo "AVISO: hospedagem ainda não está na revisão 20261209-release-5; publique o pacote após validar o schema."
+  if [[ "$revision" != "20261210-release-6" ]]; then
+    echo "AVISO: hospedagem ainda não está na revisão 20261210-release-6; publique o pacote após validar o schema."
   fi
 else
   echo "AVISO: não foi possível ler o marcador de revisão do health check."
