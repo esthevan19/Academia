@@ -11,11 +11,11 @@
 
 ## Chaves persistentes para cookies e antiforgery
 
-A aplicação mantém a autodetecção padrão do ASP.NET Core e define `SetApplicationName("GymFlow")`. **Quando hospedada no IIS, o ASP.NET Core persiste as chaves no Registro HKLM**, em uma chave ACL restrita à identidade do processo do site, e as protege com DPAPI. Portanto, não é necessário inventar ou configurar um caminho de pasta manual na MonsterASP quando o aplicativo está hospedado pelo IIS.
+A documentação específica da MonsterASP (atualizada em 02/11/2026) informa que o armazenamento padrão de Data Protection pode ser efêmero na hospedagem compartilhada. O GymFlow agora configura automaticamente `Path.Combine(ContentRootPath, "..", "private", "keys")` em Production, conforme o caminho privado recomendado pelo provedor. Esse diretório fica fora de `wwwroot` e sobrevive a publicações.
 
-A variável opcional `DataProtection__KeysDirectory` só deve ser usada se o provedor indicar outro repositório persistente. Nesse caso, o caminho precisa ser absoluto, privado, fora de `wwwroot` e da pasta substituída pelo WebDeploy, com leitura/escrita apenas para a identidade do site. O código protege as chaves com DPAPI no Windows. Em web farm, todas as instâncias precisam compartilhar o mesmo key ring e a mesma configuração de proteção.
+`DataProtection__KeysDirectory` permanece como override opcional para outro diretório absoluto e privado. O startup testa a permissão de escrita e interrompe a inicialização se o AppPool não puder gravar. **Não aplicamos DPAPI** no MonsterASP, seguindo a orientação do provedor: o key ring XML fica na pasta privada isolada do site, sem criptografia em repouso. Nunca publicar esses arquivos ou colocá-los em `wwwroot`.
 
-O aviso antigo de "sem pasta persistente explícita" foi removido: ele era enganoso porque ignorava o armazenamento automático no IIS. A evidência definitiva do ambiente hospedado deve vir da configuração IIS/provedor e de testes de cookie após reciclagem do AppPool, não da ausência de uma variável de caminho.
+O teste de integração cria uma chave, abre um provider independente com o mesmo diretório e confirma que o conteúdo protegido continua descriptografável após reinicialização simulada. Após a primeira publicação com o novo repositório, os usuários podem precisar entrar novamente porque cookies antigos foram protegidos com outro key ring.
 
 **Nunca publique chaves XML, senhas SQL, tokens ou capturas do armazenamento de chaves.**
 
@@ -31,7 +31,7 @@ A migração inicial passou na CI da PR #60 e a atualização para Mapster 10.0.
 2. Confirme `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Database__ApplyMigrations=false`.
 3. Atualize o branch `main` no seu computador e publique `GymManagementPL` com o perfil WebDeploy existente.
 4. Se a publicação for feita pelo ZIP de artefato GitHub Actions, extraia o pacote **interno** para a pasta da aplicação: não envie o ZIP de artefato bruto ao servidor sem extração.
-5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261209-release-4`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
+5. Abra `https://gymflowfit.runasp.net/api/health`. Na versão nova deve responder HTTP 200 com `status: ok` e `revision: 20261209-release-5`. HTTP 404 significa que a versão nova pode não estar publicada; HTTP 503 indica falha de conexão ao banco (não compartilhe a string SQL).
 6. Se o HTTP 500 persistir, use o **código de referência** exibido na página atualizada e verifique o log de erro correspondente. Envie só a exceção sem credenciais nem dados de alunos.
 7. Faça login SuperAdmin, abra Alunos > Cadastrar aluno, faça um teste autorizado, retorne à listagem e verifique a persistência. Só então teste os demais perfis e o APK.
 

@@ -42,18 +42,18 @@ Este procedimento acompanha o pacote produzido pelo workflow **MVC MonsterASP pu
 6. Só depois de homologar e confirmar backup restaurável, repita a sequência no banco de produção durante a janela de manutenção.
 7. Publique o conteúdo de `GymFlow-MVC-MonsterASP.zip` no diretório da aplicação e reinicie o site pelo painel da hospedagem.
 8. Mantenha `Database__ApplyMigrations=false`. Não habilite migrations automáticas em produção.
-9. No GitHub, execute manualmente o workflow **MonsterASP read-only smoke test** depois de publicar a versão correspondente. O health check deve informar `revision: 20261209-release-4`; o smoke também alerta se `/Home/Privacy` ainda não estiver disponível. Ele não altera dados e confirma as páginas públicas e o bloqueio das rotas privadas sem token.
+9. No GitHub, execute manualmente o workflow **MonsterASP read-only smoke test** depois de publicar a versão correspondente. O health check deve informar `revision: 20261209-release-5`; o smoke também alerta se `/Home/Privacy` ainda não estiver disponível. Ele não altera dados e confirma as páginas públicas e o bloqueio das rotas privadas sem token.
 10. Faça os testes pós-publicação abaixo antes de reabrir o sistema.
 
 **Não execute os dois scripts às cegas.** O script EF é idempotente em relação ao histórico EF, mas isso não corrige um banco cujo histórico foi alterado manualmente ou que recebeu mudanças fora das migrations. A idempotência também não substitui backup nem homologação.
 
 ## Configuração persistente de Data Protection
 
-A aplicação mantém a autodetecção padrão do ASP.NET Core. Como o site é hospedado sob IIS, o framework persiste as chaves no Registro HKLM, com ACL para a identidade do processo do site e proteção DPAPI. Não é necessário configurar manualmente `DataProtection__KeysDirectory` apenas porque essa variável não está definida.
+A MonsterASP documenta que o armazenamento padrão de Data Protection pode ser efêmero na hospedagem compartilhada. Por isso, em Production o GymFlow usa automaticamente `Path.Combine(ContentRootPath, "..", "private", "keys")`, que o provedor mapeia para a pasta privada ao lado de `wwwroot`. A pasta fica fora da raiz pública e não é substituída pelo WebDeploy.
 
-A variável opcional `DataProtection__KeysDirectory` só deve ser definida se a MonsterASP orientar outro repositório persistente. Nesse caso, use um caminho absoluto, privado, fora de `wwwroot` e fora da pasta substituída pelo WebDeploy, com permissão de leitura/escrita apenas para o processo do site. Não copie caminhos de exemplo nem exponha arquivos de chave.
+O caminho pode ser sobrescrito por `DataProtection__KeysDirectory`, desde que seja absoluto, privado e persistente. O startup testa a permissão de escrita e falha cedo se o AppPool não puder gravar. **Não use DPAPI** nesse host: a documentação da MonsterASP orienta armazenar o key ring diretamente na pasta privada, sem `ProtectKeysWithDpapi` ou `ProtectKeysWithDpapiNG`. O provedor informa que a pasta privada é isolada por site; as chaves XML ficam sem criptografia em repouso, portanto nunca copie essa pasta para `wwwroot`, Git ou artefatos públicos.
 
-Após publicação ou reciclagem do AppPool, valide que cookies MVC continuam funcionando. A perda do key ring pode invalidar cookies e tokens de antiforgery já emitidos. Em implantação com várias instâncias, todas precisam compartilhar o mesmo key ring e a mesma proteção.
+A troca do repositório de chaves pode invalidar cookies e tokens antiforgery antigos; após a primeira publicação, entre novamente em uma sessão limpa. O teste de integração cria uma chave, reinicializa um provider independente e confirma que ele consegue descriptografar o conteúdo. Em implantação com várias instâncias, todas precisam compartilhar o mesmo key ring e o mesmo nome de aplicação.
 
 Mantenha também:
 - `ASPNETCORE_ENVIRONMENT=Production`

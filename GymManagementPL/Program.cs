@@ -30,14 +30,16 @@ namespace GymManagementPL
 
             #region Add services to the container.
             
-            // O IIS/MonsterASP pode não disponibilizar perfil de usuário para as chaves
-            // antiforgery/cookies. Configure uma pasta PRIVADA, fora do diretório web,
-            // persistente entre publicações: DataProtection__KeysDirectory.
+            // MonsterASP usa hospedagem compartilhada: o key ring padrão pode ser efêmero.
+            // A documentação do provedor recomenda a pasta privada ao lado de wwwroot,
+            // preservada entre publicações e inacessível pela web.
             var keyDirectory = builder.Configuration["DataProtection:KeysDirectory"];
-            // Sem override, preserve a autodetecção do ASP.NET Core. Em IIS, o framework
-            // persiste o key ring no Registro HKLM, com ACL para a identidade do worker
-            // process e proteção DPAPI. Só definir KeysDirectory quando o host exigir
-            // explicitamente outro repositório persistente.
+            if (string.IsNullOrWhiteSpace(keyDirectory) && builder.Environment.IsProduction())
+            {
+                keyDirectory = Path.GetFullPath(Path.Combine(
+                    builder.Environment.ContentRootPath, "..", "private", "keys"));
+            }
+
             var dataProtection = builder.Services.AddDataProtection()
                 .SetApplicationName("GymFlow");
             if (!string.IsNullOrWhiteSpace(keyDirectory))
@@ -45,11 +47,21 @@ namespace GymManagementPL
                 if (!Path.IsPathFullyQualified(keyDirectory))
                     throw new InvalidOperationException(
                         "DataProtection__KeysDirectory precisa apontar para um diretório absoluto e privado.");
+
                 var keyFolder = new DirectoryInfo(keyDirectory);
                 keyFolder.Create();
-                dataProtection.PersistKeysToFileSystem(keyFolder);
-                if (OperatingSystem.IsWindows())
-                    dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+
+                // Falhar no startup se o AppPool não puder gravar; não descobrir isso
+                // somente depois de um login ou POST com antiforgery.
+                var writeProbe = Path.Combine(keyFolder.FullName, $".gymflow-write-{Guid.NewGuid():N}.tmp");
+                using (File.Create(writeProbe)) { }
+                File.Delete(writeProbe);
+
+                dataProtection
+                    .PersistKeysToFileSystem(keyFolder)
+                    .SetDefaultKeyLifetime(TimeSpan.FromDays(90));
+                // Não usar DPAPI no MonsterASP: o AppPool compartilhado não tem perfil
+                // Windows disponível. A pasta privada do provedor é o limite de acesso.
             }
 
             builder.Services.AddRateLimiter(options =>
@@ -316,7 +328,7 @@ namespace GymManagementPL
                 {
                     application = "GymFlow",
                     status = databaseOk ? "ok" : "unavailable",
-                    revision = "20261209-release-4"
+                    revision = "20261209-release-5"
                 }, statusCode: databaseOk ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
             }).AllowAnonymous();
 

@@ -14,6 +14,7 @@ using GymManagementBLL.Services.Classes;
 using GymManagementPL.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -28,6 +29,7 @@ if (!connection.Contains("Database=GymFlowMvcIntegration", StringComparison.Ordi
 
 var options = new DbContextOptionsBuilder<GymDbContext>()
     .UseSqlServer(connection, sql => sql.EnableRetryOnFailure(3)).Options;
+var dataProtectionPath = Path.Combine(Path.GetTempPath(), "GymFlowDataProtection-" + Guid.NewGuid().ToString("N"));
 
 // A suíte de testes só roda em banco local do GitHub Actions e apaga todos os dados.
 using (var db = new GymDbContext(options))
@@ -51,6 +53,7 @@ try
             builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
             builder.UseSetting("Database:ApplyMigrations", "false");
             builder.UseSetting("Jwt:Key", "IntegrationOnlyJwtForStudentBookings-TestHost-2026");
+            builder.UseSetting("DataProtection:KeysDirectory", dataProtectionPath);
             builder.ConfigureTestServices(services =>
             {
                 // Autenticação falsa APENAS no processo de teste; nunca no site publicado.
@@ -104,6 +107,28 @@ try
         throw new InvalidOperationException($"GET /Member/Create falhou: HTTP {(int)pageResponse.StatusCode}. Html={html[..Math.Min(600, html.Length)]}");
 
     Console.WriteLine("OK: GET /Member/Create renderiza o formulário real para SuperAdmin.");
+
+    // Confirma que o key ring foi gravado e pode ser lido por um novo provider,
+    // simulando a reciclagem do AppPool/reinicialização da aplicação.
+    var keyFiles = Directory.GetFiles(dataProtectionPath, "key-*.xml");
+    if (keyFiles.Length == 0)
+        throw new Exception("Data Protection não persistiu nenhuma chave no diretório configurado.");
+    var protector = factory.Services.GetRequiredService<IDataProtectionProvider>()
+        .CreateProtector("GymFlow.MvcIntegration.Persistence");
+    var protectedValue = protector.Protect("chave-persistente-ok");
+    var restartedServices = new ServiceCollection();
+    restartedServices.AddDataProtection()
+        .SetApplicationName("GymFlow")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
+    using (var restartedProvider = restartedServices.BuildServiceProvider())
+    {
+        var recovered = restartedProvider.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector("GymFlow.MvcIntegration.Persistence")
+            .Unprotect(protectedValue);
+        if (recovered != "chave-persistente-ok")
+            throw new Exception("Um novo provider não conseguiu ler o key ring persistido.");
+    }
+    Console.WriteLine("OK: Data Protection persiste chaves e permite descriptografar após reinicialização.");
 
     var tokenInput = Regex.Match(html, @"<input(?=[^>]*name=""__RequestVerificationToken"")[^>]*>", RegexOptions.IgnoreCase);
     var tokenValue = Regex.Match(tokenInput.Value, @"value=""([^""]+)""", RegexOptions.IgnoreCase);
@@ -696,6 +721,11 @@ finally
 {
     using var cleanup = new GymDbContext(options);
     cleanup.Database.EnsureDeleted();
+    if (Directory.Exists(dataProtectionPath))
+    {
+        try { Directory.Delete(dataProtectionPath, recursive: true); }
+        catch { /* A pasta é temporária; não mascarar a falha principal do teste. */ }
+    }
 }
 
 sealed class CiAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
