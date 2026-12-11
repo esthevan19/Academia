@@ -309,22 +309,39 @@ try
         expiredMembership.EndDate = BrazilClock.Now.AddDays(-30);
         await planLookup.SaveChangesAsync();
 
-        // Os termos comerciais não podem ser alterados retroativamente após uma matrícula.
+        // A alteração do plano deve refletir nas matrículas vinculadas.
+        var historicalRename = "Plano atualizado com matrícula " + Guid.NewGuid().ToString("N")[..6];
         using var historicalEdit = await client.PostAsync($"/Plan/Edit/{editablePlan.Id}",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["__RequestVerificationToken"] = WebUtility.HtmlDecode(editToken.Groups[1].Value),
-                ["PlanName"] = "Alteração histórica indevida",
-                ["Description"] = "Tentativa de alterar termos já vendidos",
+                ["PlanName"] = historicalRename,
+                ["Description"] = "Plano atualizado preservando a matrícula",
                 ["DurationDays"] = "60",
                 ["Price"] = "199,90"
             }));
         if (historicalEdit.StatusCode != HttpStatusCode.Redirect)
-            throw new Exception("Edição de plano com histórico não foi bloqueada.");
+            throw new Exception("Edição de plano com matrícula vinculada não foi permitida.");
         planLookup.ChangeTracker.Clear();
         var preservedPlan = await planLookup.Plans.AsNoTracking().SingleAsync(x => x.Id == editablePlan.Id);
-        if (preservedPlan.Name != renamed || preservedPlan.DurationDays != 45 || preservedPlan.Price != 149.90m)
-            throw new Exception("A edição alterou os termos de um plano com histórico de matrícula.");
+        if (preservedPlan.Name != historicalRename || preservedPlan.DurationDays != 60 || preservedPlan.Price != 199.90m)
+            throw new Exception("A edição do plano com matrícula vinculada não foi persistida.");
+
+        // Valida o mesmo ViewModel que alimenta a tela, consultando o serviço real
+        // após limpar o ChangeTracker e persistir a alteração em outro request HTTP.
+        using (var membershipScopeAfterRename = factory.Services.CreateScope())
+        {
+            var membershipServiceAfterRename = membershipScopeAfterRename.ServiceProvider
+                .GetRequiredService<GymManagementBLL.Services.Interfaces.IMembershipService>();
+            var membershipRowsAfterRename = membershipServiceAfterRename.GetAllMemberships();
+            if (!membershipRowsAfterRename.Any(x => x.PlanName == historicalRename))
+                throw new Exception("O serviço de matrículas não retornou o nome atualizado do plano.");
+        }
+
+        using var membershipListAfterRename = await client.GetAsync("/Membership/Index");
+        var membershipListHtmlAfterRename = await membershipListAfterRename.Content.ReadAsStringAsync();
+        if (membershipListAfterRename.StatusCode != HttpStatusCode.OK)
+            throw new Exception($"A tela de matrículas não abriu após renomear o plano: HTTP {(int)membershipListAfterRename.StatusCode}.");
 
         using var deleteReply = await client.PostAsync($"/Plan/Delete/{editablePlan.Id}",
             new FormUrlEncodedContent(new Dictionary<string, string>
@@ -354,7 +371,7 @@ try
             await planLookup.Plans.AsNoTracking().AnyAsync(x => x.Id == disposablePlan.Id))
             throw new Exception("Plano sem matrícula não foi excluído.");
     }
-    Console.WriteLine("OK: edição do nome/duração/preço; exclusão de plano sem vínculos; bloqueio de plano com histórico de matrícula.");
+    Console.WriteLine("OK: edição de plano com matrícula vinculada; exclusão de plano sem vínculos; bloqueio de exclusão com histórico.");
 
     // Em banco SQL descartável, validar o ciclo real de presença em aula via QR,
     // sem manipular matrículas ou alunos da MonsterASP.

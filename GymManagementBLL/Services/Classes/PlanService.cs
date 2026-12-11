@@ -94,8 +94,7 @@ namespace GymManagementBLL.Services.Classes
         public UpdatePlanViewModel? GetPlanToUpdate(int planId)
         {
             var plan = _unitOfWork.GetRepository<Plan>().GetById(planId);
-            // Sem snapshots em Membership, bloquear alterações retroativas após a primeira matrícula.
-            if (plan == null || HasAnyMemberships(planId))
+            if (plan == null)
                 return null;
 
             return _mapper.Map<UpdatePlanViewModel>(plan);
@@ -109,9 +108,16 @@ namespace GymManagementBLL.Services.Classes
 
                 var planRepo = _unitOfWork.GetRepository<Plan>();
                 var existingPlan = planRepo.GetById(planId);
-                // Sem snapshots em Membership, preservar os termos vendidos em matrículas antigas.
-                if (existingPlan is null || HasAnyMemberships(planId)) return false;
+                if (existingPlan is null || updatedPlan is null ||
+                    string.IsNullOrWhiteSpace(updatedPlan.PlanName) ||
+                    string.IsNullOrWhiteSpace(updatedPlan.Description) ||
+                    updatedPlan.PlanName.Trim().Length < 2 || updatedPlan.PlanName.Trim().Length > 50 ||
+                    updatedPlan.Description.Trim().Length < 5 || updatedPlan.Description.Trim().Length > 200 ||
+                    updatedPlan.DurationDays < 1 || updatedPlan.DurationDays > 365 ||
+                    updatedPlan.Price <= 0 || updatedPlan.Price > 10000) return false;
 
+                updatedPlan.PlanName = updatedPlan.PlanName.Trim();
+                updatedPlan.Description = updatedPlan.Description.Trim();
                 _mapper.Map(updatedPlan, existingPlan);
 
                 planRepo.Update(existingPlan);

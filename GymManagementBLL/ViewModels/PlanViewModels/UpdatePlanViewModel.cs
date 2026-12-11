@@ -10,7 +10,7 @@ namespace GymManagementBLL.ViewModels.PlanViewModels
 	public class UpdatePlanViewModel
 	{
 		[Required(ErrorMessage = "Informe o nome do plano.")]
-		[StringLength(100, MinimumLength = 2, ErrorMessage = "O nome do plano deve ter de 2 a 100 caracteres.")]
+		[StringLength(50, MinimumLength = 2, ErrorMessage = "O nome do plano deve ter de 2 a 50 caracteres.")]
 		[Display(Name = "Nome do plano")]
 		public string PlanName { get; set; } = null!;
 
