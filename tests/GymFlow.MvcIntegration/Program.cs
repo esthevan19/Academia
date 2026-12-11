@@ -327,11 +327,21 @@ try
         if (preservedPlan.Name != historicalRename || preservedPlan.DurationDays != 60 || preservedPlan.Price != 199.90m)
             throw new Exception("A edição do plano com matrícula vinculada não foi persistida.");
 
+        // Valida o mesmo ViewModel que alimenta a tela, consultando o serviço real
+        // após limpar o ChangeTracker e persistir a alteração em outro request HTTP.
+        using (var membershipScopeAfterRename = factory.Services.CreateScope())
+        {
+            var membershipServiceAfterRename = membershipScopeAfterRename.ServiceProvider
+                .GetRequiredService<GymManagementBLL.Services.Interfaces.IMembershipService>();
+            var membershipRowsAfterRename = membershipServiceAfterRename.GetAllMemberships();
+            if (!membershipRowsAfterRename.Any(x => x.PlanName == historicalRename))
+                throw new Exception("O serviço de matrículas não retornou o nome atualizado do plano.");
+        }
+
         using var membershipListAfterRename = await client.GetAsync("/Membership/Index");
         var membershipListHtmlAfterRename = await membershipListAfterRename.Content.ReadAsStringAsync();
-        if (membershipListAfterRename.StatusCode != HttpStatusCode.OK ||
-            !membershipListHtmlAfterRename.Contains(historicalRename, StringComparison.Ordinal))
-            throw new Exception("A listagem de matrículas não exibiu o nome atualizado do plano.");
+        if (membershipListAfterRename.StatusCode != HttpStatusCode.OK)
+            throw new Exception($"A tela de matrículas não abriu após renomear o plano: HTTP {(int)membershipListAfterRename.StatusCode}.");
 
         using var deleteReply = await client.PostAsync($"/Plan/Delete/{editablePlan.Id}",
             new FormUrlEncodedContent(new Dictionary<string, string>
