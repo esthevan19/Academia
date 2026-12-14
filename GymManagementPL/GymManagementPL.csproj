@@ -13,10 +13,10 @@
     </PackageReference>
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.3" />
     <!-- Overrides patched transitives used by the scaffolding tool (GHSA-g4vj-cjjj-v7hg). -->
-    <PackageReference Include="NuGet.Packaging" Version="6.12.5">
+    <PackageReference Include="NuGet.Packaging" Version="8.0.1">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="NuGet.Protocol" Version="6.12.5">
+    <PackageReference Include="NuGet.Protocol" Version="8.0.1">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
       <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
