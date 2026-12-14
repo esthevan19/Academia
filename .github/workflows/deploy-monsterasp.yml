@@ -1,0 +1,53 @@
+name: Deploy GymFlow to MonsterASP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gymflow-monsterasp-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate public configuration
+        shell: bash
+        run: python scripts/check-public-config.py
+
+      - name: Restore
+        run: dotnet restore GymManagementPL/GymManagementPL.csproj
+
+      - name: Build
+        run: dotnet build GymManagementPL/GymManagementPL.csproj --configuration Release --no-restore
+
+      - name: Run security contract tests
+        run: dotnet run --project tests/GymFlow.SecurityContracts/GymFlow.SecurityContracts.csproj --configuration Release
+
+      - name: Publish for MonsterASP (IIS x86)
+        run: dotnet publish GymManagementPL/GymManagementPL.csproj --configuration Release --output ./publish --runtime win-x86 --self-contained false /p:UseAppHost=false
+
+      - name: Deploy to MonsterASP via WebDeploy
+        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        with:
+          website-name: ${{ secrets.WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.SERVER_USERNAME }}
+          server-password: ${{ secrets.SERVER_PASSWORD }}
+          source-path: publish/
+          target-path: /
+          target-delete: false
+          skip-files: appsettings.Production.json
+          skip-directory-paths: App_Data,uploads,private
