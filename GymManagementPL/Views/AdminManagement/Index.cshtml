@@ -117,16 +117,26 @@
                                     }
                                 </td>
                                 <td class="text-center">
-                                    @if (User.IsInRole("SuperAdmin") || admin.Role != "SuperAdmin")
-                                    {
-                                        <a asp-action="Edit" asp-route-id="@admin.Id" class="btn btn-warning btn-sm">Editar</a>
-                                        <a asp-action="Delete" asp-route-id="@admin.Id" class="btn btn-danger btn-sm">Excluir</a>
-                                    }
-                                    @if (User.IsInRole("SuperAdmin"))
-                                    {
-                                        <a asp-action="ResetPassword" asp-route-id="@admin.Id" class="btn btn-info btn-sm text-white">Redefinir senha</a>
-                                        <a asp-action="ManageRoles" asp-route-id="@admin.Id" class="btn btn-secondary btn-sm">Perfis</a>
-                                    }
+                                    <div class="admin-actions d-inline-flex flex-nowrap align-items-center justify-content-center gap-2">
+                                        @if (User.IsInRole("SuperAdmin") || admin.Role != "SuperAdmin")
+                                        {
+                                            <a asp-action="Edit" asp-route-id="@admin.Id" class="btn btn-warning btn-sm admin-action-btn">
+                                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Editar
+                                            </a>
+                                            <a asp-action="Delete" asp-route-id="@admin.Id" class="btn btn-danger btn-sm admin-action-btn">
+                                                <i class="bi bi-trash me-1" aria-hidden="true"></i>Excluir
+                                            </a>
+                                        }
+                                        @if (User.IsInRole("SuperAdmin"))
+                                        {
+                                            <a asp-action="ResetPassword" asp-route-id="@admin.Id" class="btn btn-info btn-sm text-white admin-action-btn">
+                                                <i class="bi bi-key me-1" aria-hidden="true"></i>Redefinir senha
+                                            </a>
+                                            <a asp-action="ManageRoles" asp-route-id="@admin.Id" class="btn btn-secondary btn-sm admin-action-btn">
+                                                <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Perfis
+                                            </a>
+                                        }
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -148,6 +158,24 @@
         }
     </div>
 </div>
+
+<style>
+    .admin-actions {
+        white-space: nowrap;
+    }
+
+    .admin-actions .admin-action-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+        padding: .35rem .6rem !important;
+        font-size: .78rem;
+        line-height: 1.25;
+        border-radius: 8px !important;
+    }
+</style>
+
 @section Scripts {
     <script>
         document.addEventListener("DOMContentLoaded", function() {
