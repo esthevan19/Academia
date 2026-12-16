@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88" role="img" aria-labelledby="title desc">
+<title id="title">GymFlow</title><desc id="desc">Logotipo GymFlow em azul com símbolo de movimento e força.</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#20d7ff"/><stop offset=".52" stop-color="#1765ff"/><stop offset="1" stop-color="#070093"/></linearGradient></defs>
+<g transform="translate(5 5)">
+<path d="M43 3C20 3 3 20 3 43s17 40 40 40c17 0 31-9 38-23l-17-8c-4 8-11 13-21 13-13 0-22-9-22-22s9-22 22-22c8 0 15 4 19 10l17-11C70 9 57 3 43 3Z" fill="url(#g)"/>
+<path d="M38 43h34c-1 12-11 21-24 21" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+<path d="M57 11l10 7-9 6" fill="none" stroke="#21cfff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="83" cy="15" r="5" fill="#20d7ff"/>
+</g>
+<text x="105" y="58" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="800" letter-spacing="-2" fill="#070093">Gym</text>
+<text x="202" y="58" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="800" letter-spacing="-2" fill="#1765ff">Flow</text>
+<path d="M107 70h180" stroke="#20bfff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+</svg>
